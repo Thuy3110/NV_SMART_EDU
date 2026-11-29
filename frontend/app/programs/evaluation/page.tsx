@@ -158,22 +158,32 @@ export default function ProgramEvaluationPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = "Đánh giá Chương trình Đào tạo | NV-Smart-Edu";
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void getLecturerAssessmentYears()
       .then((availableYears) => {
         if (!active) return;
-        const orderedYears = [...availableYears].sort((a, b) => b - a);
+        const currentYear = new Date().getFullYear();
+        const baseYears =
+          availableYears && availableYears.length
+            ? availableYears
+            : [currentYear, currentYear - 1, currentYear - 2];
+        const orderedYears = [...new Set(baseYears)].sort((a, b) => b - a);
         setYears(orderedYears);
-        setSelectedYear(orderedYears[0] ?? new Date().getFullYear());
+        setSelectedYear(orderedYears[0] ?? currentYear);
       })
       .catch((cause: unknown) => {
-        console.error("Lỗi tải năm học đánh giá CTĐT:", cause);
+        console.warn("Lỗi tải năm học đánh giá CTĐT, sử dụng năm mặc định:", cause);
         if (active) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : "Không thể tải danh sách năm học đánh giá.",
-          );
+          const currentYear = new Date().getFullYear();
+          const fallbackYears = [currentYear, currentYear - 1, currentYear - 2];
+          setYears(fallbackYears);
+          setSelectedYear(currentYear);
           setLoading(false);
         }
       });
@@ -272,18 +282,11 @@ export default function ProgramEvaluationPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/assessments/direct/lecturer"
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800"
-            >
-              <ClipboardCheck size={17} />
-              Nhập đánh giá CLO
-            </Link>
             <button
               type="button"
               onClick={() => report && exportProgramReport(report)}
               disabled={!report || loading}
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-blue-200 bg-white px-4 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download size={17} />
               Xuất Excel
@@ -304,10 +307,24 @@ export default function ProgramEvaluationPage() {
           {error && (
             <div
               role="alert"
-              className="flex flex-1 items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="flex flex-1 items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm"
             >
-              <CircleAlert size={18} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
+              <div className="flex items-start gap-2.5">
+                <CircleAlert size={19} className="mt-0.5 shrink-0 text-amber-600" />
+                <div>
+                  <p className="font-semibold text-amber-950">Chưa thể kết nối tới cơ sở dữ liệu Backend (Port 3001)</p>
+                  <p className="mt-1 text-xs text-amber-800">
+                    Nguyên nhân: Dịch vụ MySQL (Port 3306) hoặc Backend NestJS chưa được khởi động. Hãy bật dịch vụ <strong>MySQL80</strong> và chạy lệnh <code>npm run start:dev</code> trong thư mục backend.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setError("")}
+                className="text-amber-700 hover:text-amber-950 text-xs underline shrink-0"
+              >
+                Đóng
+              </button>
             </div>
           )}
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">

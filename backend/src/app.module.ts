@@ -19,6 +19,7 @@ import { MajorsModule } from './majors/majors.module';
 import { StatisticsModule } from "./statistics/statistics.module";
 import { StudentScoresModule } from './student-scores/student-scores.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   
@@ -39,8 +40,9 @@ imports: [
   ReportsModule,
   MajorsModule,
   StatisticsModule,
-    StudentScoresModule,
-    SystemSettingsModule,
+  StudentScoresModule,
+  SystemSettingsModule,
+  AiModule,
 ],
 
 
