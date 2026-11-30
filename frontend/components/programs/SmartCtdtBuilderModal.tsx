@@ -22,6 +22,7 @@ import {
   FileText,
 } from "lucide-react";
 import * as XLSX from "xlsx";
+import api from "@/services/api";
 import { CtdtImportPayload, importProgram } from "@/services/programs.service";
 
 interface SmartCtdtBuilderModalProps {
@@ -47,6 +48,109 @@ type CourseRow = {
   ploLevels: Record<string, number>;
 };
 
+// Bộ tạo PLO chuyên ngành nội bộ dự phòng tức thì (0ms)
+function getLocalPlosForMajor(name: string): PloItem[] {
+  const q = name.toLowerCase();
+  let items: Array<{ code: string; desc: string; target: number }> = [];
+
+  if (q.includes("xây dựng") || q.includes("công trình") || q.includes("cầu đường") || q.includes("kết cấu")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức toán học, khoa học cơ bản và cơ học công trình trong tính toán kết cấu xây dựng.", target: 75 },
+      { code: "PLO2", desc: "Có khả năng khảo sát địa chất, trắc địa công trình và đánh giá điều kiện hiện trường xây dựng.", target: 75 },
+      { code: "PLO3", desc: "Thiết kế, tính toán kết cấu bê tông cốt thép, kết cấu thép và móng công trình theo quy chuẩn xây dựng hiện hành.", target: 75 },
+      { code: "PLO4", desc: "Lập biện pháp thi công, tổ chức quản lý dự án xây dựng, an toàn lao động và lập dự toán công trình.", target: 75 },
+      { code: "PLO5", desc: "Sử dụng thành thạo các phần mềm chuyên ngành xây dựng (AutoCAD, SAP2000, ETABS, Revit).", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng giao tiếp chuyên môn, thuyết minh bảo vệ đồ án kỹ thuật và làm việc nhóm liên ngành.", target: 75 },
+      { code: "PLO7", desc: "Thể hiện đạo đức nghề nghiệp, ý thức tuân thủ pháp luật xây dựng, trách nhiệm cộng đồng và bảo vệ môi trường.", target: 75 },
+      { code: "PLO8", desc: "Khả năng tự học, nghiên cứu và cập nhật công nghệ vật liệu mới cùng giải pháp công trình xanh.", target: 75 },
+    ];
+  } else if (q.includes("kiến trúc") || q.includes("quy hoạch") || q.includes("nội thất") || q.includes("cảnh quan")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức lịch sử kiến trúc, mỹ thuật và lý thuyết tạo hình không gian.", target: 75 },
+      { code: "PLO2", desc: "Khảo sát, phân tích hiện trạng khu đất, điều kiện tự nhiên, văn hóa và bối cảnh quy hoạch đô thị.", target: 75 },
+      { code: "PLO3", desc: "Sáng tạo ý tưởng kiến trúc, thiết kế mặt bằng công năng và hình khối công trình dân dụng - công nghiệp.", target: 75 },
+      { code: "PLO4", desc: "Ứng dụng giải pháp cấu tạo kiến trúc, vật liệu bền vững và công nghệ chiếu sáng - thông gió tự nhiên.", target: 75 },
+      { code: "PLO5", desc: "Sử dụng thành thạo phần mềm thiết kế 2D, 3D, mô hình hóa thông tin công trình (BIM) và render phối cảnh.", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng thuyết minh đồ án kiến trúc, đàm phán ý tưởng với chủ đầu tư và phối hợp với kỹ sư công trình.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ quy chuẩn xây dựng Việt Nam, bản quyền tác giả và đạo đức hành nghề kiến trúc sư.", target: 75 },
+      { code: "PLO8", desc: "Tư duy phản biện độc lập, năng lực đổi mới sáng tạo và tinh thần học tập suốt đời.", target: 75 },
+    ];
+  } else if (q.includes("quản trị") || q.includes("kinh doanh") || q.includes("marketing") || q.includes("thương mại") || q.includes("logistics")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức kinh tế học, tài chính và quản trị học hiện đại vào phân tích hoạt động doanh nghiệp.", target: 75 },
+      { code: "PLO2", desc: "Hoạch định chiến lược kinh doanh, xây dựng kế hoạch marketing và phát triển thị trường.", target: 75 },
+      { code: "PLO3", desc: "Tổ chức quản trị nhân sự, điều hành chuỗi cung ứng và quản lý rủi ro kinh doanh.", target: 75 },
+      { code: "PLO4", desc: "Phân tích báo cáo tài chính và thẩm định tính khả thi của các dự án đầu tư kinh doanh.", target: 75 },
+      { code: "PLO5", desc: "Kỹ năng đàm phán thương mại, giao tiếp chuyên nghiệp và khả năng lãnh đạo, làm việc nhóm.", target: 75 },
+      { code: "PLO6", desc: "Ứng dụng công nghệ thông tin và phân tích dữ liệu kinh doanh trong việc ra quyết định quản trị.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ đạo đức kinh doanh, trách nhiệm xã hội của doanh nghiệp (CSR) và pháp luật thương mại.", target: 75 },
+      { code: "PLO8", desc: "Tư duy đổi mới sáng tạo, tinh thần khởi nghiệp và khả năng thích ứng linh hoạt với thị trường toàn cầu.", target: 75 },
+    ];
+  } else if (q.includes("tài chính") || q.includes("ngân hàng") || q.includes("kế toán") || q.includes("kiểm toán") || q.includes("kinh tế")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng nền tảng kinh tế vĩ mô, vi mô và lý thuyết tài chính - tiền tệ - ngân hàng.", target: 75 },
+      { code: "PLO2", desc: "Phân tích biến động thị trường tài chính, chứng khoán và định giá các loại tài sản tài chính.", target: 75 },
+      { code: "PLO3", desc: "Thực hiện nghiệp vụ tín dụng ngân hàng, thẩm định dự án cho vay và kiểm soát rủi ro thanh khoản.", target: 75 },
+      { code: "PLO4", desc: "Lập, kiểm tra, phân tích báo cáo tài chính và hoạch định chính sách thuế doanh nghiệp.", target: 75 },
+      { code: "PLO5", desc: "Sử dụng thành thạo các phần mềm kế toán, hệ thống Core Banking và công cụ phân tích dữ liệu nâng cao.", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng giao tiếp khách hàng, đàm phán nghiệp vụ tài chính và kỹ năng làm việc nhóm chuyên nghiệp.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ chuẩn mực đạo đức nghề nghiệp kế toán - tài chính, bảo mật thông tin và pháp luật kinh tế.", target: 75 },
+      { code: "PLO8", desc: "Khả năng tự nghiên cứu, thích ứng với xu hướng tài chính công nghệ (Fintech) và ngân hàng số.", target: 75 },
+    ];
+  } else if (q.includes("cơ khí") || q.includes("cơ điện") || q.includes("chế tạo") || q.includes("ô tô") || q.includes("động lực")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức toán học, vật lý kỹ thuật, sức bền vật liệu và nguyên lý máy trong thiết kế cơ khí.", target: 75 },
+      { code: "PLO2", desc: "Đọc, thiết kế và lập bản vẽ kỹ thuật cơ khí theo tiêu chuẩn quốc gia và quốc tế.", target: 75 },
+      { code: "PLO3", desc: "Tính toán, thiết kế chi tiết máy, hệ thống truyền động và kết cấu cơ khí chính xác.", target: 75 },
+      { code: "PLO4", desc: "Vận hành, lập trình máy công cụ CNC, công nghệ gia công kim loại và tự động hóa quá trình sản xuất.", target: 75 },
+      { code: "PLO5", desc: "Sử dụng thành thạo các phần mềm thiết kế và mô phỏng CAD/CAM/CAE (SolidWorks, Inventor, AutoCAD).", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng giải quyết sự cố kỹ thuật, làm việc nhóm tại xưởng và giao tiếp kỹ thuật chuyên ngành.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ an toàn lao động, vệ sinh công nghiệp, bảo vệ môi trường và đạo đức nghề nghiệp kỹ sư.", target: 75 },
+      { code: "PLO8", desc: "Khả năng tự cập nhật công nghệ chế tạo tiên tiến, vật liệu mới và xu hướng Công nghiệp 4.0.", target: 75 },
+    ];
+  } else if (q.includes("điện") || q.includes("tự động") || q.includes("viễn thông") || q.includes("iot") || q.includes("điện tử")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức mạch điện, trường điện từ, lý thuyết điều khiển tự động và kỹ thuật số.", target: 75 },
+      { code: "PLO2", desc: "Thiết kế, chế tạo mạch điện tử, hệ thống vi điều khiển, nhúng và các thiết bị IoT.", target: 75 },
+      { code: "PLO3", desc: "Lập trình điều khiển PLC, SCADA, robot công nghiệp và tự động hóa dây chuyền sản xuất.", target: 75 },
+      { code: "PLO4", desc: "Thiết kế hệ thống cung cấp điện công nghiệp, dân dụng và giải pháp năng lượng tái tạo.", target: 75 },
+      { code: "PLO5", desc: "Sử dụng thành thạo phần mềm thiết kế mô phỏng mạch điện (Altium Designer, MATLAB/Simulink).", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng chẩn đoán sự cố hệ thống điện, giao tiếp kỹ thuật và làm việc nhóm trong môi trường công nghiệp.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ tiêu chuẩn an toàn điện lưới, an toàn thiết bị và bảo vệ tài nguyên môi trường.", target: 75 },
+      { code: "PLO8", desc: "Năng lực nghiên cứu, làm chủ công nghệ điều khiển thông minh và lưới điện thông minh (Smart Grid).", target: 75 },
+    ];
+  } else if (q.includes("thông tin") || q.includes("phần mềm") || q.includes("máy tính") || q.includes("cntt") || q.includes("trí tuệ") || q.includes("dữ liệu") || q.includes("khoa học máy tính")) {
+    items = [
+      { code: "PLO1", desc: "Vận dụng kiến thức toán rời rạc, xác suất thống kê và thuật toán trong giải quyết bài toán tin học.", target: 75 },
+      { code: "PLO2", desc: "Khảo sát, phân tích yêu cầu người dùng và thiết kế kiến trúc hệ thống phần mềm hướng đối tượng.", target: 75 },
+      { code: "PLO3", desc: "Lập trình thành thạo trên các nền tảng (Web, Mobile, Cloud) bằng các ngôn ngữ hiện đại.", target: 75 },
+      { code: "PLO4", desc: "Thiết kế, tối ưu cơ sở dữ liệu quan hệ và NoSQL, triển khai bảo mật và an toàn thông tin.", target: 75 },
+      { code: "PLO5", desc: "Áp dụng quy trình phát triển phần mềm chuẩn (Agile/Scrum), kiểm thử và đảm bảo chất lượng hệ thống.", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng giao tiếp chuyên ngành, đọc hiểu tài liệu tiếng Anh kỹ thuật và làm việc nhóm hiệu quả.", target: 75 },
+      { code: "PLO7", desc: "Tuân thủ đạo đức nghề nghiệp công nghệ thông tin, sở hữu trí tuệ và quyền riêng tư dữ liệu.", target: 75 },
+      { code: "PLO8", desc: "Khả năng tự học, nghiên cứu ứng dụng công nghệ mới (Trí tuệ nhân tạo, DevOps, Điện toán đám mây).", target: 75 },
+    ];
+  } else {
+    items = [
+      { code: "PLO1", desc: `Vận dụng hệ thống kiến thức khoa học cơ bản và kiến thức chuyên ngành ${name || "đào tạo"} vào thực tiễn nghề nghiệp.`, target: 75 },
+      { code: "PLO2", desc: "Nắm vững lý thuyết chuyên sâu, quy trình tác nghiệp và phương pháp giải quyết vấn đề chuyên môn.", target: 75 },
+      { code: "PLO3", desc: "Kỹ năng thực hành nghề nghiệp thành thạo, đáp ứng tiêu chuẩn kiểm định chất lượng trong nước và quốc tế.", target: 75 },
+      { code: "PLO4", desc: "Kỹ năng ứng dụng công nghệ thông tin và công cụ số hóa chuyên môn trong công việc thực tế.", target: 75 },
+      { code: "PLO5", desc: "Kỹ năng giao tiếp chuyên nghiệp, thuyết trình và sử dụng ngoại ngữ trong môi trường hội nhập.", target: 75 },
+      { code: "PLO6", desc: "Kỹ năng làm việc nhóm hiệu quả, tư duy phản biện và khả năng lãnh đạo, quản lý dự án.", target: 75 },
+      { code: "PLO7", desc: "Thể hiện ý thức trách nhiệm công dân, tuân thủ đạo đức nghề nghiệp và pháp luật hiện hành.", target: 75 },
+      { code: "PLO8", desc: "Năng lực tư duy đổi mới sáng tạo, khả năng thích ứng linh hoạt và tinh thần học tập suốt đời.", target: 75 },
+    ];
+  }
+
+  return items.map((item, idx) => ({
+    id: `plo-auto-${Date.now()}-${idx + 1}`,
+    code: item.code,
+    desc: item.desc,
+    target: item.target,
+  }));
+}
+
 export default function SmartCtdtBuilderModal({
   isOpen,
   onClose,
@@ -59,14 +163,10 @@ export default function SmartCtdtBuilderModal({
   const [majorCode, setMajorCode] = useState("");
   const [majorName, setMajorName] = useState("");
 
-  // 2. DANH SÁCH PLO LINH HOẠT THEO NGÀNH (Không dùng bộ mẫu cố định, tự do nhập/dán/nạp Excel)
-  const [plos, setPlos] = useState<PloItem[]>([
-    { id: "plo-1", code: "PLO1", desc: "", target: 75 },
-    { id: "plo-2", code: "PLO2", desc: "", target: 75 },
-    { id: "plo-3", code: "PLO3", desc: "", target: 75 },
-    { id: "plo-4", code: "PLO4", desc: "", target: 75 },
-    { id: "plo-5", code: "PLO5", desc: "", target: 75 },
-  ]);
+  // 2. DANH SÁCH PLO LINH HOẠT THEO NGÀNH (Tự động cập nhật gợi ý theo Tên ngành)
+  const [plos, setPlos] = useState<PloItem[]>([]);
+  const [isSuggestingPlos, setIsSuggestingPlos] = useState(false);
+  const [suggestedForMajor, setSuggestedForMajor] = useState<string>("");
 
   // Tab con trong mục PLO: "list" (danh sách chỉnh sửa) | "paste" (dán từ văn bản)
   const [ploInputTab, setPloInputTab] = useState<"list" | "paste">("list");
@@ -110,6 +210,52 @@ export default function SmartCtdtBuilderModal({
   if (!isOpen) return null;
 
   // --- CÁC HÀM XỬ LÝ PLO LINH HOẠT ---
+
+  // Tự động gợi ý danh sách PLO khi người dùng nhập xong thông tin Tên ngành / CTĐT
+  async function handleAutoSuggestPlos(forcedMajorName?: string, forceOverwrite = false) {
+    const targetMajor = (forcedMajorName !== undefined ? forcedMajorName : majorName).trim();
+    const targetCtdt = ctdtName.trim();
+    const effectiveName = targetMajor || targetCtdt;
+
+    if (!effectiveName) return;
+
+    // Nếu không ép buộc ghi đè, và danh sách PLO đã có mô tả thật và đã gợi ý đúng ngành này rồi thì không ghi đè
+    const hasMeaningfulPlos = plos.some((p) => p.desc.trim().length > 0);
+    if (hasMeaningfulPlos && !forceOverwrite && targetMajor && targetMajor === suggestedForMajor) {
+      return;
+    }
+
+    setIsSuggestingPlos(true);
+    try {
+      // 1. Gọi API Backend AI đề xuất PLO
+      const res = await api.post("/ai/generate-plos", {
+        majorName: targetMajor,
+        ctdtName: targetCtdt,
+      });
+
+      if (res?.data?.plos && Array.isArray(res.data.plos) && res.data.plos.length > 0) {
+        setPlos(
+          res.data.plos.map((p: any, idx: number) => ({
+            id: `plo-suggested-${Date.now()}-${idx + 1}`,
+            code: p.code || `PLO${idx + 1}`,
+            desc: p.desc || p.description || "",
+            target: Number(p.target) || 75,
+          }))
+        );
+        setSuggestedForMajor(targetMajor || targetCtdt);
+        setIsSuggestingPlos(false);
+        return;
+      }
+    } catch (err) {
+      console.warn("Backend AI không phản hồi, dùng bộ đề xuất chuyên ngành nội bộ:", err);
+    }
+
+    // 2. Fallback sang bộ đề xuất nội bộ ngay lập tức (đảm bảo không bị gián đoạn)
+    const localPlos = getLocalPlosForMajor(effectiveName);
+    setPlos(localPlos);
+    setSuggestedForMajor(targetMajor || targetCtdt);
+    setIsSuggestingPlos(false);
+  }
 
   // Xóa toàn bộ danh sách PLO
   function clearAllPlos() {
@@ -496,6 +642,11 @@ export default function SmartCtdtBuilderModal({
                   placeholder="Ví dụ: CTĐT Kỹ thuật Xây dựng 2026"
                   value={ctdtName}
                   onChange={(e) => setCtdtName(e.target.value)}
+                  onBlur={() => {
+                    if (ctdtName.trim().length >= 3 && plos.length === 0) {
+                      handleAutoSuggestPlos(undefined, false);
+                    }
+                  }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium focus:border-blue-500 focus:outline-none"
                 />
               </div>
@@ -510,14 +661,39 @@ export default function SmartCtdtBuilderModal({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên Ngành đào tạo *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">Tên Ngành đào tạo *</label>
+                  {(majorName.trim().length >= 2 || ctdtName.trim().length >= 2) && (
+                    <button
+                      type="button"
+                      onClick={() => handleAutoSuggestPlos(majorName.trim(), true)}
+                      disabled={isSuggestingPlos}
+                      className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1"
+                      title="Bấm để tự động cập nhật gợi ý PLO theo ngành này"
+                    >
+                      <Sparkles size={11} className={isSuggestingPlos ? "animate-spin" : ""} />
+                      {isSuggestingPlos ? "Đang gợi ý..." : "Gợi ý PLO"}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
-                  placeholder="Ví dụ: Ngành Kỹ thuật Xây dựng"
+                  placeholder="Ví dụ: Kỹ thuật Xây dựng, Kiến trúc, QTKD..."
                   value={majorName}
                   onChange={(e) => setMajorName(e.target.value)}
+                  onBlur={() => {
+                    if (majorName.trim().length >= 2) {
+                      const allEmpty = plos.length === 0 || plos.every((p) => !p.desc.trim());
+                      if (allEmpty || suggestedForMajor !== majorName.trim()) {
+                        handleAutoSuggestPlos(majorName.trim(), allEmpty);
+                      }
+                    }
+                  }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium focus:border-blue-500 focus:outline-none"
                 />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  💡 <em>Nhập xong khung Tên ngành, hệ thống sẽ tự động cập nhật các PLO gợi ý phù hợp ở Mục 2 bên dưới!</em>
+                </p>
               </div>
             </div>
           </div>
@@ -537,6 +713,18 @@ export default function SmartCtdtBuilderModal({
 
               {/* Các công cụ nạp PLO linh hoạt: Excel, Dán từ Word hoặc Thêm thủ công */}
               <div className="flex flex-wrap items-center gap-2">
+                {/* Nút bấm chủ động gợi ý PLO theo Tên ngành */}
+                <button
+                  type="button"
+                  onClick={() => handleAutoSuggestPlos(majorName.trim(), true)}
+                  disabled={isSuggestingPlos || (!majorName.trim() && !ctdtName.trim())}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition"
+                  title="Tự động cập nhật danh sách PLO gợi ý theo Tên ngành bạn đã nhập"
+                >
+                  <Sparkles size={13} className={isSuggestingPlos ? "animate-spin" : ""} />
+                  {isSuggestingPlos ? "Đang gợi ý..." : "✨ Gợi ý PLO theo ngành"}
+                </button>
+
                 {/* Nạp từ file Excel riêng cho PLO */}
                 <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition">
                   <FileSpreadsheet size={13} className="text-emerald-600" />
@@ -584,6 +772,21 @@ export default function SmartCtdtBuilderModal({
                 )}
               </div>
             </div>
+
+            {/* THÔNG BÁO TỰ ĐỘNG GỢI Ý THEO NGÀNH */}
+            {suggestedForMajor && (
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 rounded-lg bg-indigo-50/80 border border-indigo-200/80 px-3.5 py-2.5 text-xs text-indigo-950">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={16} className="text-indigo-600 shrink-0" />
+                  <span>
+                    Đã tự động cập nhật <strong>{plos.length} Chuẩn đầu ra (PLO)</strong> gợi ý cho ngành <strong>&ldquo;{suggestedForMajor}&rdquo;</strong>.
+                    <span className="text-slate-600 ml-1">
+                      Ý nào phù hợp thì bạn <strong>giữ lại</strong> (có thể sửa trực tiếp câu chữ), ý nào không cần thiết thì bấm biểu tượng thùng rác 🗑️ bên phải để xóa đi.
+                    </span>
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* TAB DÁN NHANH PLO TỪ TEXT */}
             {ploInputTab === "paste" && (
