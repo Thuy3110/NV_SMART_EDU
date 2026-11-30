@@ -211,10 +211,15 @@ export default function ProgramEvaluationPage() {
         console.error("Lỗi tải kết quả đánh giá chương trình:", cause);
         if (active) {
           setReport(null);
+          const isNetErr =
+            (cause as any)?.code === "ERR_NETWORK" ||
+            (cause as any)?.message?.includes("Network Error");
           setError(
-            cause instanceof Error
-              ? cause.message
-              : "Không thể tải kết quả đánh giá chương trình.",
+            isNetErr
+              ? "Không thể kết nối tới máy chủ Backend (http://localhost:3001). Vui lòng đảm bảo dịch vụ MySQL80 và NestJS Backend đã được khởi động."
+              : cause instanceof Error
+                ? cause.message
+                : "Không thể tải kết quả đánh giá chương trình.",
           );
         }
       })
