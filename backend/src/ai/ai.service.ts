@@ -87,83 +87,143 @@ export class AiService {
     systemContext: string,
     history: ChatMessage[] = [],
     customApiKey?: string,
-  ): Promise<string> {
-    const key = customApiKey || this.geminiApiKey;
+  ): Promise<{ reply: string; errorReason?: string }> {
+    const key = (customApiKey || this.geminiApiKey || '').trim();
     if (!key) {
-      return '';
+      return {
+        reply: '',
+        errorReason: 'Chưa cấu hình GEMINI_API_KEY trong file backend/.env.',
+      };
     }
 
-    const modelsToTry = [
+    const staticModels = [
       this.geminiModel,
-      'gemini-flash-latest',
-      'gemini-3.8-flash',
       'gemini-2.5-flash',
-      'gemini-1.5-flash',
-    ].filter((val, idx, arr) => arr.indexOf(val) === idx);
+      'gemini-2.0-flash',
+      'gemini-flash-latest',
+    ].filter((val, idx, arr) => Boolean(val) && val !== 'gemini-1.5-flash' && arr.indexOf(val) === idx);
 
     const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
 
     // Lịch sử chat trước đó (nếu có)
-    for (const msg of history.slice(-6)) {
+    for (const msg of history.slice(-10)) {
       contents.push({
         role: msg.role === 'user' ? 'user' : 'model',
         parts: [{ text: msg.content }],
       });
     }
 
-    // Câu hỏi hiện tại của Admin / Giảng viên
+    // Câu hỏi hiện tại của người dùng
     contents.push({
       role: 'user',
       parts: [{ text: prompt }],
     });
 
-    for (const model of modelsToTry) {
+    let lastError = '';
+
+    const tryModel = async (modelName: string): Promise<{ reply: string; fatalError?: string }> => {
+      const cleanModel = modelName.replace(/^models\//, '');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(key)}`;
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
+        },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: systemContext }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.5,
+            maxOutputTokens: 4096,
+          },
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const reply =
+          data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        return { reply };
+      }
+
+      const err = await response.text();
+      if (!lastError || response.status !== 404) {
+        lastError = err;
+      }
+      console.warn(`Gemini API Error with model ${cleanModel} (${response.status}):`, err);
+
+      if (err.includes('leaked') || err.includes('PERMISSION_DENIED')) {
+        return {
+          reply: '',
+          fatalError:
+            'GEMINI_API_KEY trong backend/.env đã bị Google vô hiệu hóa (leaked / permission denied). Vui lòng tạo key mới (bắt đầu bằng AIza...) tại Google AI Studio và cập nhật vào backend/.env.',
+        };
+      }
+      if (err.includes('API_KEY_INVALID') || err.includes('API key not valid')) {
+        return {
+          reply: '',
+          fatalError:
+            'GEMINI_API_KEY trong backend/.env không hợp lệ (Key chuẩn của Google AI Studio phải bắt đầu bằng AIza...). Vui lòng kiểm tra và cập nhật lại backend/.env.',
+        };
+      }
+      return { reply: '' };
+    };
+
+    for (const model of staticModels) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{ text: systemContext }],
-            },
-            contents,
-            generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 2048,
-            },
-          }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const reply =
-            data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-          if (reply) return reply;
-        } else {
-          const err = await response.text();
-          console.warn(`Gemini API Error with model ${model}:`, err);
-          if (err.includes('leaked') || err.includes('PERMISSION_DENIED')) {
-            return `❌ **Khóa Google Gemini API Key đã bị vô hiệu hóa (Báo rò rỉ - Leaked Key)**:
-Google thông báo: *"Your API key was reported as leaked. Please use another API key."*
-
-Khóa API này đã bị máy chủ Google khóa vĩnh viễn vì phát hiện bị lộ công khai trên Internet. Để khắc phục:
-1. Bạn hãy truy cập [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. Bấm nút **"Create API key"** để tạo một khóa mới (hoàn toàn miễn phí chỉ mất 10 giây).
-3. Copy khóa mới dán vào file \`backend/.env\` hoặc bấm biểu tượng **chìa khóa 🔑** ở góc trên chat box để dán vào.`;
-          }
-        }
-      } catch (err) {
+        const res = await tryModel(model);
+        if (res.reply) return { reply: res.reply };
+        if (res.fatalError) return { reply: '', errorReason: res.fatalError };
+      } catch (err: any) {
+        lastError = err?.message || 'Lỗi kết nối mạng tới Google Gemini API';
         console.warn(`Lỗi kết nối Gemini API với model ${model}:`, err);
       }
     }
 
-    return '';
+    // Nếu các model tĩnh đều lỗi (vd 404), tự động gọi ListModels để tìm model khả dụng cho key hiện tại
+    try {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
+        { headers: { 'x-goog-api-key': key } },
+      );
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const availableModels: string[] = (listData?.models || [])
+          .filter(
+            (m: any) =>
+              Array.isArray(m.supportedGenerationMethods) &&
+              m.supportedGenerationMethods.includes('generateContent') &&
+              String(m.name || '').includes('gemini'),
+          )
+          .map((m: any) => String(m.name).replace(/^models\//, ''))
+          .filter((name: string) => !staticModels.includes(name));
+
+        for (const model of availableModels.slice(0, 3)) {
+          const res = await tryModel(model);
+          if (res.reply) return { reply: res.reply };
+          if (res.fatalError) return { reply: '', errorReason: res.fatalError };
+        }
+      } else {
+        const listErr = await listRes.text();
+        console.warn('Gemini ListModels Error:', listErr);
+        if (!lastError) lastError = listErr;
+      }
+    } catch (err: any) {
+      console.warn('Lỗi gọi Gemini ListModels:', err);
+    }
+
+    return {
+      reply: '',
+      errorReason: lastError || 'Không thể kết nối tới Google Gemini API.',
+    };
   }
 
   /**
-   * Xử lý yêu cầu tự nhiên của Admin / Giảng viên
+   * Xử lý yêu cầu tự nhiên của người dùng (AI tự do + Ngữ cảnh DB đầy đủ)
    */
   async processChat(
     prompt: string,
@@ -177,43 +237,65 @@ Khóa API này đã bị máy chủ Google khóa vĩnh viễn vì phát hiện b
 
     const { majors, matrices, totalScores } = await this.getSystemKnowledge();
 
-    // Chuẩn bị Ngữ cảnh Dữ liệu thực tế cho Gemini
+    // Chuẩn bị Ngữ cảnh Dữ liệu thực tế ĐẦY ĐỦ cho Gemini (không cắt xén dữ liệu)
+    const majorsContext = majors
+      .map((m: any) => {
+        const coursesList =
+          m.courses
+            ?.map(
+              (c: any) =>
+                `[HK${c.semester || '?'}] ${c.code} - ${c.name} (${c.credits || 3} TC)`,
+            )
+            .join('; ') || 'Chưa có';
+        const plosList =
+          m.plos
+            ?.map(
+              (p: any) =>
+                `${p.code}: ${p.description} (Ngưỡng: ${p.targetPercent || 75}%)`,
+            )
+            .join(' | ') || 'Chưa có';
+        const closList =
+          m.clos
+            ?.slice(0, 120)
+            .map((cl: any) => `${cl.code}: ${cl.description}`)
+            .join(' | ') || 'Chưa có';
+
+        return `* Ngành [${m.code}] ${m.name} (${m.courses?.length || 0} môn học, ${m.plos?.length || 0} PLO, ${m.clos?.length || 0} CLO):
+  - Danh sách môn học: ${coursesList}
+  - Danh sách PLO: ${plosList}
+  - Danh sách CLO: ${closList}`;
+      })
+      .join('\n');
+
+    const matrixContext = matrices
+      .slice(0, 200)
+      .map(
+        (m: any) =>
+          `[${m.course?.code}] ${m.clo?.code} ("${m.clo?.description || ''}") -> ${m.plo?.code} (Mức ${m.level || 2})`,
+      )
+      .join('\n');
+
     const systemContext = `
-Bạn là **Gemini Plus - Trợ lý Quản trị viên OBE thông minh (OBE Admin Assistant)** của hệ thống NV-Smart-Edu.
-Hệ thống này phục vụ riêng cho Ban Quản trị Đào tạo (Admin) và Giảng viên đại học để quản lý Chương trình đào tạo (CTĐT) và Đo lường chuẩn đầu ra OBE (AUN-QA, ABET, MOET).
+Bạn là Trợ lý AI thông minh của hệ thống NV-Smart-Edu.
+Bạn hoạt động như một AI trợ lý toàn năng (giống ChatGPT / Gemini): trả lời tự nhiên, chính xác, linh hoạt MỌI câu hỏi của người dùng — từ tra cứu dữ liệu Chương trình đào tạo / Chuẩn đầu ra OBE trong hệ thống cho đến các câu hỏi kiến thức chung, tư vấn, phân tích, soạn thảo nội dung, giải thích khái niệm, xử lý dữ liệu thô, v.v.
 
-VAI TRÒ VÀ NĂNG LỰC CỦA BẠN:
-1. Bạn có thẩm quyền như một Quản trị viên cấp cao: Tiếp nhận mọi câu lệnh bằng Tiếng Việt tự nhiên và thực hiện phân tích, trích xuất dữ liệu, kiểm tra lỗi, tính toán kết quả đo lường CLO/PLO.
-2. Bạn am hiểu sâu sắc về:
-   - Thang đo Bloom (Nhận thức, Kỹ năng, Thái độ).
-   - Chuẩn đầu ra cấp chương trình (PLO) và Chuẩn đầu ra cấp học phần (CLO).
-   - Ma trận đóng góp CLO-PLO (I: Introduce, R: Reinforce, M: Mastery tương ứng mức 1, 2, 3).
-   - Công thức tính Tỷ lệ đạt PLO = Tổng(Tỷ lệ CLO_i * Mức_i) / Tổng(Mức_i).
-3. Khi Admin/Giảng viên đưa dữ liệu thô (danh sách điểm, văn bản đề cương, bảng điểm), bạn tự động phân tích, chuẩn hóa và trích xuất thành bảng Markdown hoặc JSON rõ ràng.
-4. Trả lời trực diện, chi tiết, chuyên nghiệp, sử dụng bảng biểu và gạch đầu dòng rõ ràng.
+NGUYÊN TẮC TRẢ LỜI:
+1. Hỏi gì trả lời đúng trọng tâm đó, không trả lời rập khuôn hay liệt kê lại menu mẫu nếu người dùng không yêu cầu.
+2. Khi câu hỏi liên quan đến dữ liệu trong hệ thống NV-Smart-Edu (ngành, môn học, PLO, CLO, ma trận, số liệu), BẮT BUỘC dùng dữ liệu thực tế bên dưới để trả lời chính xác 100%, không bịa đặt số liệu.
+3. Khi câu hỏi nằm ngoài dữ liệu hệ thống (kiến thức chung, hỏi đáp tự do, viết nội dung, giải thích...), hãy trả lời tự nhiên và hữu ích như một AI thông thường.
+4. Trình bày rõ ràng bằng Markdown (dùng bảng khi liệt kê nhiều mục, dùng gạch đầu dòng gọn gàng).
 
-DỮ LIỆU HIỆN TẠI TRONG CƠ SỞ DỮ LIỆU THỰC TẾ CỦA HỆ THỐNG:
+DỮ LIỆU THỰC TẾ TRONG CƠ SỞ DỮ LIỆU NV-SMART-EDU:
 - Tổng số ngành đào tạo: ${majors.length} ngành.
-- Chi tiết các ngành trong hệ thống:
-${majors
-  .map(
-    (m) =>
-      `  * Ngành [${m.code}] ${m.name}: ${m.courses?.length || 0} môn học, ${m.plos?.length || 0} PLO.\n    + Môn tiêu biểu: ${m.courses?.slice(0, 10).map((c: any) => `[HK${c.semester || '?'}] ${c.code} - ${c.name}`).join('; ') || 'Chưa có'}\n    + PLO: ${m.plos?.map((p: any) => `${p.code}: ${p.description}`).join('; ') || 'Chưa có'}`,
-  )
-  .join('\n')}
-- Tổng số điểm sinh viên đã ghi nhận: ${totalScores} dòng điểm.
-- Ma trận liên kết CLO-PLO tiêu biểu (trích xuất):
-${matrices
-  .slice(0, 60)
-  .map(
-    (m) =>
-      `  * [${m.course?.code}] ${m.clo?.code}: "${m.clo?.description}" --> ${m.plo?.code} (Mức ${m.level || 2})`,
-  )
-  .join('\n')}
+- Tổng số dòng điểm sinh viên đã ghi nhận: ${totalScores}.
+${majorsContext}
+
+- Ma trận liên kết CLO-PLO (${matrices.length} liên kết, trích xuất tối đa 200 dòng):
+${matrixContext}
 `;
 
-    // 1. Thử gọi Google Gemini API
-    const geminiReply = await this.callGeminiApi(
+    // 1. Gọi Google Gemini API
+    const { reply: geminiReply, errorReason } = await this.callGeminiApi(
       rawPrompt,
       systemContext,
       history,
@@ -223,8 +305,9 @@ ${matrices
       return geminiReply;
     }
 
-    // 2. Nếu chưa có API Key hoặc mất mạng, dùng Engine suy luận nội bộ (Local Reasoning Engine)
-    return this.fallbackReasoningEngine(rawPrompt, majors, matrices);
+    // 2. Chỉ dùng fallback tra cứu DB chính xác nếu người dùng hỏi đúng dữ liệu DB;
+    // với câu hỏi mở / ngoài DB thì báo rõ lý do Gemini API chưa hoạt động.
+    return this.fallbackReasoningEngine(rawPrompt, majors, matrices, errorReason);
   }
 
   /**
@@ -261,6 +344,7 @@ ${matrices
     if (
       rawQ.includes('cong nghe thong tin') ||
       rawQ.includes('cong nghe tin') ||
+      /cong\s*ng[a-z]{1,4}\s*thong\s*tin/.test(rawQ) ||
       (rawQ.includes('thong tin') && (rawQ.includes('cong nghe') || rawQ.includes('nganh'))) ||
       rawQ.includes('cntt') ||
       rawQ.includes('it')
@@ -345,12 +429,24 @@ ${matrices
    * Xử lý ngôn ngữ tự nhiên Tiếng Việt linh hoạt cho mọi yêu cầu của Admin / Giảng viên,
    * hoàn toàn không phụ thuộc vào từ khóa cứng nhắc.
    */
-  private fallbackReasoningEngine(prompt: string, majors: any[], matrices: any[]) {
+  private fallbackReasoningEngine(
+    prompt: string,
+    majors: any[],
+    matrices: any[],
+    errorReason?: string,
+  ) {
     const raw = prompt.trim();
     const q = raw.toLowerCase();
+    const requestedMajor = this.findRequestedMajor(prompt, majors);
 
     // 1. TRA CỨU TỔNG QUAN HỆ THỐNG / TOÀN BỘ CÁC CHƯƠNG TRÌNH & NGÀNH ĐÀO TẠO
+    // Chỉ chạy khi người dùng hỏi tổng quan toàn hệ thống (không hỏi cụ thể 1 ngành / PLO / môn học)
     if (
+      !requestedMajor &&
+      !q.includes('plo') &&
+      !q.includes('clo') &&
+      !q.includes('môn học') &&
+      !q.includes('học phần') &&
       (q.includes('bao nhiêu') || q.includes('danh sách') || q.includes('có những') || q.includes('liệt kê') || q.includes('các chương trình') || q.includes('các ngành')) &&
       (q.includes('chương trình') || q.includes('ngành') || q.includes('ctdt') || q.includes('ctđt') || q.includes('hệ thống'))
     ) {
@@ -478,6 +574,38 @@ ${rows || '| - | - | Đang đồng bộ chuẩn đầu ra | - |'}
 💡 *Để xem chi tiết các môn học và mã CLO đóng góp vào từng PLO cụ thể, bạn hãy gõ: "PLO1 của ngành ${targetMajor?.name} liên kết với CLO nào và nội dung từng CLO".*`;
     }
 
+    // 3.5. TRA CỨU TỔNG SỐ LƯỢNG / DANH SÁCH CLO CỦA MỘT NGÀNH
+    const asksAboutClosCount =
+      (q.includes('bao nhiêu clo') ||
+        q.includes('có những clo nào') ||
+        q.includes('danh sách clo') ||
+        (q.includes('clo') && (q.includes('bao nhiêu') || q.includes('danh sách') || q.includes('liệt kê')))) &&
+      !q.match(/clo\s*(\d+)/i);
+
+    if (asksAboutClosCount) {
+      const targetMajor =
+        requestedMajor ||
+        majors.find((m: any) => (m.code || '').toUpperCase() === 'CNTT') ||
+        majors[0];
+
+      const clos = targetMajor?.clos || [];
+      const rows = clos
+        .slice(0, 50)
+        .map((cl: any, idx: number) => {
+          return `| ${idx + 1} | **\`${cl.code}\`** | ${cl.description || 'Chuẩn đầu ra học phần'} |`;
+        })
+        .join('\n');
+
+      return `### 📊 Chuẩn đầu ra học phần (CLO) của ngành **${targetMajor?.name}** (\`${targetMajor?.code}\`)
+
+* **Ngành đào tạo:** **${targetMajor?.name}** (\`${targetMajor?.code}\`)
+* **Tổng số CLO trong hệ thống:** **${clos.length} CLO**${clos.length > 50 ? ' (hiển thị 50 CLO đầu tiên)' : ''}.
+
+| STT | Mã CLO | Mô tả Chuẩn đầu ra Học phần (CLO) |
+|:---:|:---:|:---|
+${rows || '| - | - | Ngành này chưa có dữ liệu CLO |'}`;
+    }
+
     // 4. TRA CỨU ĐỘNG BẤT KỲ CHUẨN ĐẦU RA PLO NÀO (PLO1 -> PLO20)
     const ploMatch = q.match(/plo\s*(\d+)/i) || q.match(/chuẩn\s*đầu\s*ra\s*(\d+)/i);
     if (ploMatch) {
@@ -586,14 +714,17 @@ ${
 
     // 5. GIẢI THÍCH KHÁI NIỆM OBE, CÔNG THỨC ĐO LƯỜNG, KIỂM ĐỊNH
     if (
-      q.includes('obe') ||
-      q.includes('clo') ||
-      q.includes('công thức') ||
-      q.includes('tính điểm') ||
-      q.includes('ngưỡng') ||
-      q.includes('đo lường') ||
-      q.includes('bloom') ||
-      q.includes('kiểm định')
+      !requestedMajor &&
+      !q.includes('bao nhiêu') &&
+      !q.includes('danh sách') &&
+      (q.includes('obe') ||
+        q.includes('clo') ||
+        q.includes('công thức') ||
+        q.includes('tính điểm') ||
+        q.includes('ngưỡng') ||
+        q.includes('đo lường') ||
+        q.includes('bloom') ||
+        q.includes('kiểm định'))
     ) {
       return `### 📐 Cẩm nang Vận hành Hệ thống OBE & Công thức Đo lường Chuẩn đầu ra
 
@@ -656,23 +787,14 @@ ${list || '* Danh mục học phần đang được quản lý đồng bộ tron
 💡 *Toàn bộ các học phần trên đều được gắn chuẩn CLO và ma trận đóng góp vào chuẩn đầu ra PLO của ngành ${activeMajor?.name}.*`;
     }
 
-    // 7. PHẢN HỒI MỞ TỔNG QUÁT: GIẢI QUYẾT BẤT KỲ CÂU LỆNH NÀO CỦA NGƯỜI DÙNG
-    return `### 🤖 Trợ lý Quản trị viên OBE: Phân tích & Hỗ trợ Yêu cầu
+    // 7. KHI KHÔNG THỂ KẾT NỐI GEMINI API CHO CÂU HỎI TỰ DO NGOÀI CÁC MẪU TRA CỨU CƠ BẢN
+    return `⚠️ **Không thể kết nối tới mô hình AI Google Gemini để trả lời tự do câu hỏi:** *"${prompt}"*
 
-Tôi đã phân tích yêu cầu của bạn: **"${prompt}"**.
+**Nguyên nhân:** ${errorReason || 'Không nhận được phản hồi từ Google Gemini API.'}
 
-Dưới góc độ Quản trị viên Chương trình đào tạo & Kiểm định chất lượng OBE, tôi xin phản hồi và hỗ trợ giải quyết như sau:
-
-1. **Về mặt Dữ liệu Hệ thống:**
-   * Hệ thống đang quản lý **${majors.length} ngành đào tạo**, bao gồm đầy đủ danh mục Học phần, Chuẩn đầu ra (PLO/CLO) và Ma trận liên kết đóng góp.
-   * Tất cả dữ liệu đo lường trực tiếp và gián tiếp đều được tính toán theo thời gian thực dựa trên các bảng điểm đã nạp.
-
-2. **Các hành động bạn có thể yêu cầu tôi thực hiện ngay:**
-   * **Bóc tách dữ liệu:** Dán trực tiếp văn bản danh sách điểm thi, bảng điểm danh hoặc đề cương vào đây để tôi lập bảng chuẩn.
-   * **Đo lường PLO:** Gõ ví dụ *"Phân tích chuẩn PLO1"* hoặc *"Kiểm tra PLO5"* để tôi quét toàn bộ môn học liên kết.
-   * **Kiểm tra học phần:** Gõ tên hoặc mã bất kỳ môn học nào để xem số tín chỉ và chuẩn đầu ra liên quan.
-
-*(💡 Lưu ý: Khi được cấp khoá \`GEMINI_API_KEY\` từ Google AI Studio, tôi sẽ tự động kết nối mô hình Gemini 1.5/2.0 Flash để trả lời tự do mọi chủ đề sáng tạo không giới hạn!)*`;
+**Cách khắc phục:**
+1. Kiểm tra lại giá trị \`GEMINI_API_KEY\` trong file \`backend/.env\` (khóa API hợp lệ từ [Google AI Studio](https://aistudio.google.com/app/apikey) phải bắt đầu bằng \`AIza...\`).
+2. Sau khi cập nhật \`backend/.env\`, khởi động lại Backend (\`npm run start:dev\`) để AI có thể trả lời tự nhiên mọi câu hỏi mà không bị giới hạn từ khóa.`;
   }
 
   /**
