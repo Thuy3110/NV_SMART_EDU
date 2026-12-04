@@ -2,7 +2,9 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AssignLecturerCoursesDto,
@@ -12,7 +14,10 @@ import {
 
 @Injectable()
 export class LecturerCloAssessmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly notificationsService?: NotificationsService,
+  ) {}
 
   async listYears() {
     const years = await this.prisma.academicYear.findMany({
@@ -165,6 +170,44 @@ export class LecturerCloAssessmentsService {
       studentsByScope.set(key, list);
     }
 
+    // Fallback: nếu học phần chưa gắn khóa hoặc khóa gắn chưa có SV, lấy SV theo ngành (tối đa 40 SV/lớp)
+    const fallbackMajorIds = [
+      ...new Set(
+        courses
+          .filter((course) => {
+            const years = cohortYearsByCourse.get(course.id);
+            if (!years || years.size === 0) return true;
+            return ![...years].some(
+              (y) => (studentsByScope.get(`${course.majorId}:${y}`)?.length ?? 0) > 0,
+            );
+          })
+          .map((course) => course.majorId),
+      ),
+    ];
+    const fallbackStudentsByMajor = new Map<number, typeof students>();
+    if (fallbackMajorIds.length > 0) {
+      const majorStudents = await this.prisma.student.findMany({
+        where: { majorId: { in: fallbackMajorIds } },
+        orderBy: [{ cohortYear: 'desc' }, { studentCode: 'asc' }],
+        select: {
+          id: true,
+          studentCode: true,
+          fullName: true,
+          majorId: true,
+          cohortYear: true,
+        },
+      });
+      for (const student of majorStudents) {
+        const list = fallbackStudentsByMajor.get(student.majorId) ?? [];
+        if (list.length === 0 || list[0].cohortYear === student.cohortYear) {
+          if (list.length < 40) {
+            list.push(student);
+            fallbackStudentsByMajor.set(student.majorId, list);
+          }
+        }
+      }
+    }
+
     // 4. Lấy ma trận CLO-PLO để bổ sung CLO cho môn nếu có
     const matrixLinks = courseIds.length
       ? await this.prisma.matrix.findMany({
@@ -257,6 +300,11 @@ export class LecturerCloAssessmentsService {
           courseStudents.set(student.id, student);
         }
       }
+      if (courseStudents.size === 0) {
+        for (const student of fallbackStudentsByMajor.get(course.majorId) ?? []) {
+          courseStudents.set(student.id, student);
+        }
+      }
 
       return {
         id: course.id,
@@ -269,7 +317,7 @@ export class LecturerCloAssessmentsService {
         evaluatedCloCount,
         totalCloCount,
         isEvaluated,
-        students: [...courseStudents.values()].map(
+        students: [...courseStudents.values()].slice(0, 40).map(
           ({ id, studentCode, fullName, cohortYear }) => ({
             id,
             studentCode,
@@ -368,19 +416,45 @@ export class LecturerCloAssessmentsService {
           student,
         ]),
       );
-      const missingCodes = studentCodes.filter(
-        (code) => !studentsByCode.has(code),
-      );
       const wrongMajorCodes = studentCodes.filter((code) => {
         const student = studentsByCode.get(code);
         return student && student.majorId !== course.majorId;
       });
-      if (missingCodes.length > 0 || wrongMajorCodes.length > 0) {
-        const invalidCodes = [...missingCodes, ...wrongMajorCodes];
+      if (wrongMajorCodes.length > 0) {
         throw new BadRequestException(
-          `Không thể lưu điểm cho mã sinh viên chưa được khai báo hoặc không thuộc ngành của học phần: ${invalidCodes.join(', ')}.`,
+          `Không thể lưu điểm cho mã sinh viên không thuộc ngành của học phần: ${wrongMajorCodes.join(', ')}.`,
         );
       }
+
+      const missingCodes = studentCodes.filter(
+        (code) => !studentsByCode.has(code),
+      );
+      if (missingCodes.length > 0) {
+        const nameByCode = new Map<string, string>();
+        for (const item of studentScores) {
+          const code = item.studentCode.trim().toUpperCase();
+          if (!nameByCode.has(code) && item.fullName?.trim()) {
+            nameByCode.set(code, item.fullName.trim());
+          }
+        }
+        await this.prisma.student.createMany({
+          data: missingCodes.map((code) => ({
+            studentCode: code,
+            fullName: nameByCode.get(code) || code,
+            majorId: course.majorId,
+            cohortYear: data.academicYear,
+          })),
+          skipDuplicates: true,
+        });
+        const createdStudents = await this.prisma.student.findMany({
+          where: { studentCode: { in: missingCodes } },
+          select: { id: true, studentCode: true, majorId: true },
+        });
+        for (const student of createdStudents) {
+          studentsByCode.set(student.studentCode.trim().toUpperCase(), student);
+        }
+      }
+
       for (const [code, student] of studentsByCode) {
         studentIdsByCode.set(code, student.id);
       }
@@ -467,6 +541,24 @@ export class LecturerCloAssessmentsService {
     const updatedStudentCount = new Set(
       studentScores.map((item) => item.studentCode.trim().toUpperCase()),
     ).size;
+
+    if (this.notificationsService) {
+      const lecturer = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { fullName: true, username: true },
+      });
+      const lecturerLabel = lecturer?.fullName || lecturer?.username || 'Giảng viên';
+      await this.notificationsService.notifyAdmins({
+        senderId: userId,
+        type: 'COURSE_SCORES_SAVED',
+        title: `Môn ${course.code} đã được nhập điểm`,
+        message:
+          studentScores.length > 0
+            ? `${lecturerLabel} đã lưu đánh giá ${savedCount} CLO và ${studentScores.length} điểm của ${updatedStudentCount} sinh viên cho môn ${course.code} (năm học ${data.academicYear}).`
+            : `${lecturerLabel} đã lưu đánh giá ${savedCount} CLO cho môn ${course.code} (năm học ${data.academicYear}).`,
+        link: '/assessments/direct',
+      });
+    }
 
     return {
       message:
@@ -1155,13 +1247,21 @@ export class LecturerCloAssessmentsService {
     };
   }
 
-  async assignCourses(data: AssignLecturerCoursesDto) {
+  async assignCourses(data: AssignLecturerCoursesDto, adminUserId?: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: data.userId },
     });
     if (!user) {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
+
+    const assignedCourses = data.courseIds.length
+      ? await this.prisma.course.findMany({
+          where: { id: { in: data.courseIds } },
+          select: { id: true, code: true, name: true },
+          orderBy: { code: 'asc' },
+        })
+      : [];
 
     await this.prisma.$transaction(async (transaction) => {
       // Xóa các phân công cũ của giảng viên này
@@ -1178,6 +1278,25 @@ export class LecturerCloAssessmentsService {
           })),
         });
       }
+    });
+
+    const courseSummary = assignedCourses
+      .slice(0, 3)
+      .map((c) => c.code)
+      .join(', ');
+    const moreCount =
+      assignedCourses.length > 3 ? ` và ${assignedCourses.length - 3} môn khác` : '';
+
+    await this.notificationsService?.notifyUser({
+      recipientId: data.userId,
+      senderId: adminUserId ?? null,
+      type: 'COURSE_ASSIGNED',
+      title: 'Phân công giảng dạy mới',
+      message:
+        assignedCourses.length > 0
+          ? `Quản trị viên đã phân công cho bạn ${assignedCourses.length} học phần (${courseSummary}${moreCount}).`
+          : 'Danh sách phân công học phần của bạn đã được cập nhật (0 học phần).',
+      link: '/lecturer',
     });
 
     return {

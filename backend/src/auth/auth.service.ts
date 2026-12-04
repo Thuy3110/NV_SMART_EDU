@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -16,6 +18,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -105,6 +108,16 @@ export class AuthService {
       where: { id: userId },
       data: { password: await bcrypt.hash(dto.newPassword, 10) },
     });
+    const role = user.role.trim().toUpperCase();
+    if (!['ADMIN', 'SUPER_ADMIN', 'SUPER USER'].includes(role)) {
+      await this.notificationsService?.notifyAdmins({
+        senderId: user.id,
+        type: 'LECTURER_PASSWORD_CHANGED',
+        title: 'Giảng viên đổi mật khẩu',
+        message: `${user.fullName} (@${user.username}) vừa thay đổi mật khẩu tài khoản.`,
+        link: '/users',
+      });
+    }
     return { message: 'Đổi mật khẩu thành công.' };
   }
 

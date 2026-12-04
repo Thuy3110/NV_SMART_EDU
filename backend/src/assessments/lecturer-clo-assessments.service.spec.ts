@@ -285,7 +285,11 @@ describe('LecturerCloAssessmentsService', () => {
         }),
       },
       matrix: { findMany: jest.fn().mockResolvedValue([]) },
-      student: { findMany: jest.fn().mockResolvedValue([]) },
+      student: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 99, studentCode: 'SV999', majorId: 99 }]),
+      },
       $transaction: jest.fn(),
     };
     const service = new LecturerCloAssessmentsService(

@@ -20,6 +20,7 @@ import { StatisticsModule } from "./statistics/statistics.module";
 import { StudentScoresModule } from './student-scores/student-scores.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { AiModule } from './ai/ai.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   
@@ -43,6 +44,7 @@ imports: [
   StudentScoresModule,
   SystemSettingsModule,
   AiModule,
+  NotificationsModule,
 ],
 
 

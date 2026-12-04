@@ -27,6 +27,8 @@ model User {
   tasks                  WorkTask[]
   lecturerCloAssessments LecturerCloAssessment[]
   assignedCourses        CourseLecturer[]
+  receivedNotifications  Notification[]          @relation("NotificationRecipient")
+  sentNotifications      Notification[]          @relation("NotificationSender")
 }
 
 model UserPreference {
@@ -65,7 +67,7 @@ model Major {
   id                 Int     @id @default(autoincrement())
   code               String  @unique
   name               String
-  description        String?
+  description        String? @db.Text
   matrixData         String? @db.LongText
   enabledCoursesData String? @db.LongText
 
@@ -108,7 +110,7 @@ model Program {
   id          Int     @id @default(autoincrement())
   code        String  @unique
   name        String
-  description String?
+  description String? @db.Text
 
   createdAt DateTime @default(now())
 
@@ -118,7 +120,7 @@ model Program {
 model PLO {
   id                  Int     @id @default(autoincrement())
   code                String
-  description         String
+  description         String  @db.Text
   targetPercent       Int?
   directTargetPercent Int?
   isGroupHeader       Boolean @default(false)
@@ -137,7 +139,7 @@ model PLO {
 model CLO {
   id          Int    @id @default(autoincrement())
   code        String
-  description String
+  description String @db.Text
 
   majorId       Int
   major         Major             @relation(fields: [majorId], references: [id])
@@ -427,4 +429,23 @@ model CourseLecturer {
   @@unique([userId, courseId, academicYearId])
   @@index([courseId])
   @@index([userId])
+}
+
+
+model Notification {
+  id          Int       @id @default(autoincrement())
+  recipientId Int
+  senderId    Int?
+  type        String    @db.VarChar(64)
+  title       String    @db.VarChar(255)
+  message     String    @db.Text
+  link        String?   @db.VarChar(255)
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender    User? @relation("NotificationSender", fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, isRead, createdAt])
 }
