@@ -46,6 +46,10 @@ export class StudentCloScoreInputDto {
   @IsNotEmpty()
   studentCode!: string;
 
+  @IsOptional()
+  @IsString()
+  fullName?: string;
+
   @IsInt()
   @Min(1)
   cloId!: number;

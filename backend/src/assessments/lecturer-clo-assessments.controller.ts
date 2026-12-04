@@ -65,8 +65,14 @@ export class LecturerCloAssessmentsController {
 
   @UseGuards(JwtAuthGuard, LecturerAssessmentRoleGuard)
   @Post('assign')
-  assignCourses(@Body() data: AssignLecturerCoursesDto) {
-    return this.lecturerCloAssessmentsService.assignCourses(data);
+  assignCourses(
+    @Body() data: AssignLecturerCoursesDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.lecturerCloAssessmentsService.assignCourses(
+      data,
+      request.user.sub,
+    );
   }
 
   @UseGuards(JwtAuthGuard, LecturerAssessmentRoleGuard)

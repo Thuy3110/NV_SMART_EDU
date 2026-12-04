@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
 import {
   AlertCircle,
@@ -34,30 +35,32 @@ import {
 
 type PendingStudentScore = {
   studentCode: string;
+  fullName?: string;
   cloId: number;
   score: number;
 };
 
 function getErrorMessage(cause: unknown, fallback: string) {
-  if (
-    typeof cause === "object" &&
-    cause !== null &&
-    "response" in cause &&
-    typeof cause.response === "object" &&
-    cause.response !== null &&
-    "data" in cause.response &&
-    typeof cause.response.data === "object" &&
-    cause.response.data !== null &&
-    "message" in cause.response.data
-  ) {
-    const message = cause.response.data.message;
+  if (typeof cause === "object" && cause !== null) {
+    const axiosLike = cause as {
+      isAxiosError?: boolean;
+      response?: { status?: number; data?: { message?: string | string[] } };
+    };
+    if (axiosLike.response?.status === 401) {
+      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    }
+    const message = axiosLike.response?.data?.message;
     if (typeof message === "string") return message;
     if (Array.isArray(message)) return message.join(" ");
+    if (axiosLike.isAxiosError && !axiosLike.response) {
+      return "Không thể kết nối đến máy chủ backend. Vui lòng kiểm tra backend (cổng 3001) đang chạy.";
+    }
   }
   return cause instanceof Error ? cause.message : fallback;
 }
 
 export default function LecturerPortalPage() {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [years, setYears] = useState<number[]>([]);
   const [selectedYear, setSelectedYear] = useState<number>(
@@ -87,6 +90,12 @@ export default function LecturerPortalPage() {
 
   // 1. Tải danh sách năm học
   useEffect(() => {
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
     getLecturerAssessmentYears()
       .then((data) => {
         const sorted = [...data].sort((a, b) => b - a);
@@ -95,10 +104,10 @@ export default function LecturerPortalPage() {
           setSelectedYear(sorted[0]);
         }
       })
-      .catch((err) => {
-        console.error("Lỗi tải danh sách năm học:", err);
+      .catch(() => {
+        // Lỗi kết nối sẽ được hiển thị ở loadMyCourses
       });
-  }, []);
+  }, [router]);
 
   const initDraftRates = useCallback((course: MyAssignedCourse) => {
     const draft: Record<number, string> = {};
@@ -124,6 +133,16 @@ export default function LecturerPortalPage() {
   // 2. Tải danh sách môn học của giảng viên
   const loadMyCourses = useCallback(
     async (year: number) => {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("accessToken")
+          : null;
+      if (!token) {
+        setLoading(false);
+        router.replace("/login");
+        return;
+      }
+
       setLoading(true);
       setError("");
       try {
@@ -161,7 +180,12 @@ export default function LecturerPortalPage() {
           setDraftRates({});
         }
       } catch (err) {
-        console.error("Lỗi tải danh sách học phần:", err);
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401 && typeof window !== "undefined") {
+          localStorage.removeItem("accessToken");
+          localStorage.removeItem("user");
+          router.replace("/login");
+        }
         setError(
           getErrorMessage(
             err,
@@ -172,7 +196,7 @@ export default function LecturerPortalPage() {
         setLoading(false);
       }
     },
-    [initDraftRates, selectCourse],
+    [initDraftRates, router, selectCourse],
   );
 
   useEffect(() => {
@@ -213,6 +237,17 @@ export default function LecturerPortalPage() {
     if (!currentCourse) return;
     const workbook = XLSX.utils.book_new();
 
+    const classStudents = currentCourse.students.slice(0, 40);
+    const templateStudents =
+      classStudents.length > 0
+        ? classStudents
+        : Array.from({ length: 40 }, (_, index) => ({
+            id: index + 1,
+            studentCode: `${currentCourse.major.code}${String(selectedYear).slice(-2)}${String(index + 1).padStart(3, "0")}`,
+            fullName: `Sinh viên ${index + 1}`,
+            cohortYear: selectedYear,
+          }));
+
     // Tiêu đề cột
     const headers = [
       "STT",
@@ -227,11 +262,11 @@ export default function LecturerPortalPage() {
         `BẢNG ĐIỂM HỌC PHẦN: ${currentCourse.name.toUpperCase()} (${currentCourse.code})`,
       ],
       [
-        `Ngành: ${currentCourse.major.name} | Năm học: ${selectedYear} | Sinh viên đăng ký: ${currentCourse.students.length} | Thang điểm: 0 - 10 (Điểm >= 5.0 là Đạt CLO)`,
+        `Ngành: ${currentCourse.major.name} | Năm học: ${selectedYear} | Sĩ số lớp: ${templateStudents.length} sinh viên | Thang điểm: 0 - 10 (Điểm >= 5.0 là Đạt CLO)`,
       ],
       [],
       headers,
-      ...currentCourse.students.map((student, index) => [
+      ...templateStudents.map((student, index) => [
         index + 1,
         student.studentCode,
         student.fullName,
@@ -241,13 +276,6 @@ export default function LecturerPortalPage() {
     ];
 
     const worksheet = XLSX.utils.aoa_to_sheet(aoaData);
-    currentCourse.clos.forEach((clo, index) => {
-      const address = XLSX.utils.encode_cell({ r: 3, c: index + 3 });
-      const headerCell = worksheet[address];
-      if (headerCell) {
-        headerCell.c = [{ a: "NV-SMART EDU", t: clo.description }];
-      }
-    });
 
     // Độ rộng cột
     worksheet["!cols"] = [
@@ -258,22 +286,7 @@ export default function LecturerPortalPage() {
       { wch: 20 },
     ];
 
-    const cloDescriptions = XLSX.utils.aoa_to_sheet([
-      ["Mã CLO", "Nội dung CLO"],
-      ...currentCourse.clos.map((clo) => [clo.code, clo.description]),
-    ]);
-    cloDescriptions["!cols"] = [
-      { wch: 16 },
-      {
-        wch: Math.min(
-          100,
-          Math.max(32, ...currentCourse.clos.map((clo) => clo.description.length)),
-        ),
-      },
-    ];
-
     XLSX.utils.book_append_sheet(workbook, worksheet, "BANG_DIEM_CLO");
-    XLSX.utils.book_append_sheet(workbook, cloDescriptions, "NOI_DUNG_CLO");
     XLSX.writeFile(workbook, `Mau-nhap-diem-${currentCourse.code}.xlsx`);
   };
 
@@ -328,6 +341,14 @@ export default function LecturerPortalPage() {
       const sampleNoteColumn = actualHeaders.findIndex(
         (header) => header.toLowerCase().replace(/[\s_]/g, "") === "ghichu",
       );
+      const fullNameColumnIndex = actualHeaders.findIndex((header) => {
+        const normalized = header.toLowerCase().replace(/[\s_]/g, "");
+        return (
+          normalized === "hovaten" ||
+          normalized === "fullname" ||
+          normalized === "hoten"
+        );
+      });
 
       // Lấy dữ liệu sinh viên từ dòng sau header
       const dataRows = rawHeaderRows.slice(headerRowIndex + 1);
@@ -381,6 +402,10 @@ export default function LecturerPortalPage() {
           continue;
         }
         const studentCode = String(row[studentCodeColumnIndex] ?? "").trim();
+        const studentFullName =
+          fullNameColumnIndex !== -1
+            ? String(row[fullNameColumnIndex] ?? "").trim()
+            : "";
         const rowScores: Array<{
           cloId: number;
           score: number;
@@ -424,6 +449,7 @@ export default function LecturerPortalPage() {
         for (const rowScore of rowScores) {
           pendingScores.push({
             studentCode,
+            ...(studentFullName ? { fullName: studentFullName } : {}),
             cloId: rowScore.cloId,
             score: rowScore.score,
           });
@@ -471,7 +497,6 @@ export default function LecturerPortalPage() {
         `Đã đọc bảng điểm của ${studentCount} sinh viên. Khi lưu, hệ thống sẽ cập nhật cả tỷ lệ CLO và điểm từng sinh viên.`,
       );
     } catch (err) {
-      console.error("Lỗi đọc file Excel bảng điểm:", err);
       setError(getErrorMessage(err, "Không đọc được file bảng điểm Excel."));
     }
   };
@@ -518,7 +543,6 @@ export default function LecturerPortalPage() {
       setExcelSummary(null);
       await loadMyCourses(selectedYear);
     } catch (err) {
-      console.error("Lỗi lưu đánh giá học phần:", err);
       setError(getErrorMessage(err, "Không thể lưu kết quả đánh giá."));
     } finally {
       setSaving(false);

@@ -4,9 +4,9 @@ import Link from "next/link";
 import DirectTopMenu from "./DirectTopMenu";
 import IndirectTopMenu from "./IndirectTopMenu";
 import SurveyTopMenu from "./SurveyTopMenu";
+import NotificationBell, { FeedbackModal } from "./NotificationBell";
 
 import {
-  Bell,
   Briefcase,
   HelpCircle,
   LogOut,
@@ -29,12 +29,15 @@ function formatRole(role?: string) {
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const pathname = usePathname();
   const isFrameworkPage = pathname.includes("/matrix/framework");
   const isDirectAssessment = pathname.startsWith("/assessments/direct") && !isFrameworkPage;
   const isIndirectAssessment = pathname.startsWith("/assessments/indirect") && !isFrameworkPage;
   const isSurveyPage = pathname.startsWith("/surveys");
   const hideSearch = (isDirectAssessment || isIndirectAssessment) && !isFrameworkPage;
+  const normalizedRole = String(user?.role || "").trim().toUpperCase();
+  const isAdmin = ["ADMIN", "SUPER_ADMIN", "SUPER USER"].includes(normalizedRole);
 
   useEffect(() => {
     const userData = localStorage.getItem("user");
@@ -74,9 +77,10 @@ export default function Header() {
       <div className="ml-auto flex items-center relative">
         {isFrameworkPage ? (
           <div className="flex items-center gap-4">
-            <button className="text-slate-500 hover:text-slate-700 transition-colors p-1">
-              <Bell size={18} />
-            </button>
+            <NotificationBell
+              iconSize={18}
+              buttonClassName="text-slate-500 hover:text-slate-700 transition-colors p-1"
+            />
             <button className="text-slate-500 hover:text-slate-700 transition-colors p-1">
               <Settings size={18} />
             </button>
@@ -96,9 +100,10 @@ export default function Header() {
           </div>
         ) : isDirectAssessment ? (
           <div className="flex items-center gap-5">
-            <button className="text-slate-600 hover:text-[#165aa7]">
-              <Bell size={18} />
-            </button>
+            <NotificationBell
+              iconSize={18}
+              buttonClassName="text-slate-600 hover:text-[#165aa7]"
+            />
             <button className="text-slate-600 hover:text-[#165aa7]">
               <HelpCircle size={18} />
             </button>
@@ -115,13 +120,21 @@ export default function Header() {
         ) : (
           <>
             <div className="flex items-center gap-6 pr-6 border-r border-slate-200">
-              <button className="text-slate-600 hover:text-[#165aa7]">
-                <Bell size={20} />
-              </button>
+              <NotificationBell
+                iconSize={20}
+                buttonClassName="text-slate-600 hover:text-[#165aa7]"
+              />
 
-              <button className="text-slate-600 hover:text-[#165aa7]">
-                <Mail size={20} />
-              </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setFeedbackOpen(true)}
+                  className="text-slate-600 hover:text-[#165aa7] cursor-pointer"
+                  title="Gửi phản ánh tới quản trị viên"
+                >
+                  <Mail size={20} />
+                </button>
+              )}
             </div>
 
             <div className="relative pl-6">
@@ -177,6 +190,12 @@ export default function Header() {
           </div>
         )}
       </div>
+      {!isAdmin && (
+        <FeedbackModal
+          open={feedbackOpen}
+          onClose={() => setFeedbackOpen(false)}
+        />
+      )}
     </header>
   );
 }

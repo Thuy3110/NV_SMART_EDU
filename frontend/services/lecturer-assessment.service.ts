@@ -155,6 +155,7 @@ export type SaveCourseAssessmentPayload = {
   }>;
   studentScores?: Array<{
     studentCode: string;
+    fullName?: string;
     cloId: number;
     score: number;
   }>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BookOpen,
@@ -41,6 +42,7 @@ type CourseInfo = {
 };
 
 export default function CourseAssignmentsPage() {
+  const router = useRouter();
   const [lecturers, setLecturers] = useState<LecturerInfo[]>([]);
   const [allCourses, setAllCourses] = useState<CourseInfo[]>([]);
   const [selectedLecturerId, setSelectedLecturerId] = useState<number | null>(null);
@@ -52,7 +54,33 @@ export default function CourseAssignmentsPage() {
   const [notice, setNotice] = useState<string>("");
   const [error, setError] = useState<string>("");
 
+  const getErrorMessage = (err: any, fallback: string) => {
+    const status = err?.response?.status;
+    if (status === 401) {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
+      }
+      router.replace("/login");
+      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    }
+    if (status === 403) {
+      return err?.response?.data?.message || "Bạn không có quyền thực hiện thao tác này.";
+    }
+    if (!err?.response) {
+      return "Không thể kết nối đến máy chủ backend. Vui lòng kiểm tra backend đang chạy.";
+    }
+    return err?.response?.data?.message || fallback;
+  };
+
   const loadData = async () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+    if (!token) {
+      setLoading(false);
+      router.replace("/login");
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
@@ -69,8 +97,7 @@ export default function CourseAssignmentsPage() {
         }
       }
     } catch (err: any) {
-      console.error("Lỗi tải phân công giảng dạy:", err);
-      setError(err?.response?.data?.message || "Không tải được dữ liệu phân công giảng dạy.");
+      setError(getErrorMessage(err, "Không tải được dữ liệu phân công giảng dạy."));
     } finally {
       setLoading(false);
     }
@@ -78,6 +105,7 @@ export default function CourseAssignmentsPage() {
 
   useEffect(() => {
     void loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectLecturer = (lecturer: LecturerInfo) => {
@@ -129,8 +157,7 @@ export default function CourseAssignmentsPage() {
       setNotice(res.message);
       await loadData();
     } catch (err: any) {
-      console.error("Lỗi lưu phân công:", err);
-      setError(err?.response?.data?.message || "Không thể lưu phân công môn học.");
+      setError(getErrorMessage(err, "Không thể lưu phân công môn học."));
     } finally {
       setSaving(false);
     }
