@@ -1,6 +1,6 @@
 [
   {
-    "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "Hệ thống thang đo I (Introduce - Giới thiệu), R (Reinforce - Củng cố), M (Mastery - Làm chủ) theo chuẩn kiểm định AUN-QA / ABET",
+    "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "Hệ thống thang đo I (Introduce - Giới thiệu), R (Reinforce - Củng cố), M (Mastery - Làm chủ)",
     "__EMPTY": null,
     "__EMPTY_1": null,
     "__EMPTY_2": null,
@@ -9,90 +9,82 @@
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "Mã PLO",
-    "__EMPTY": "Tên Năng Lực / Miền Năng Lực",
-    "__EMPTY_1": "Mô Tả Chi Tiết Chuẩn Đầu Ra (PLO)",
-    "__EMPTY_2": "Môn Học Mapping Chính (CLO tương ứng)",
-    "__EMPTY_3": "Mức Đánh Giá (I / R / M)",
-    "__EMPTY_4": "Ghi Chú Mục Tiêu Đạt Được"
+    "__EMPTY": "Tên năng lực",
+    "__EMPTY_1": "Mô tả chi tiết chuẩn đầu ra (PLO)",
+    "__EMPTY_2": "Chỉ số đo lường",
+    "__EMPTY_3": "Mức đánh giá",
+    "__EMPTY_4": "Ghi chú mục tiêu"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO1",
-    "__EMPTY": "Kiến thức Đại cương & Nền tảng Khoa học",
-    "__EMPTY_1": "Vận dụng thành thạo kiến thức về lý luận chính trị, pháp luật đại cương, quốc phòng - an ninh, toán học (Giải tích, Đại số, Xác suất thống kê, Toán rời rạc) và phương pháp nghiên cứu khoa học vào việc phân tích, mô hình hóa các bài toán tin học và công nghệ.",
-    "__EMPTY_2": "PHI101, LAW101, PEM101, MTA103, AGR101, PMS102, DCM201, SRU104",
+    "__EMPTY": "Kiến thức nền tảng xã hội, kinh tế và pháp luật",
+    "__EMPTY_1": "Vận dụng kiến thức nền tảng về khoa học xã hội, kinh tế và pháp luật để học tập, nghiên cứu và giải quyết các vấn đề trong lĩnh vực chuyên môn.",
+    "__EMPTY_2": "PI1.1: Vận dụng kiến thức cơ bản về lý luận chính trị để phân tích và xử lý các vấn đề liên quan đến chuyên ngành. PI1.2: Áp dụng kiến thức kinh tế và pháp luật để hỗ trợ học tập, nghiên cứu và công việc chuyên môn.",
     "__EMPTY_3": "R (Reinforce)",
-    "__EMPTY_4": "Củng cố kiến thức nền tảng toán & lý luận vào mô hình hóa"
+    "__EMPTY_4": "Củng cố kiến thức nền tảng xã hội, kinh tế và pháp luật"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO2",
-    "__EMPTY": "Cơ sở Công nghệ thông tin & Máy tính",
-    "__EMPTY_1": "Nắm vững nguyên lý hoạt động của máy tính, kiến trúc phần cứng, hệ điều hành, mạng máy tính, cơ sở dữ liệu và bảo mật thông tin để thiết kế và quản trị hạ tầng CNTT vững chắc.",
-    "__EMPTY_2": "CAO201, COS201, OPS201, CPN201, DBS201, DMS201, LIO301",
+    "__EMPTY": "Giao tiếp và hợp tác",
+    "__EMPTY_1": "Giao tiếp và hợp tác hiệu quả trong môi trường làm việc.",
+    "__EMPTY_2": "PI2.1: Phối hợp hiệu quả trong hoạt động nhóm, chia sẻ trách nhiệm và xây dựng môi trường làm việc hòa nhập, hợp tác. PI2.2: Giao tiếp và thuyết trình hiệu quả với nhiều đối tượng.",
     "__EMPTY_3": "R (Reinforce)",
-    "__EMPTY_4": "Củng cố năng lực phân tích phần cứng, mạng và CSDL"
+    "__EMPTY_4": "Củng cố kỹ năng giao tiếp, lãnh đạo và làm việc nhóm"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO3",
-    "__EMPTY": "Phân tích, Thiết kế & Phát triển Phần mềm",
-    "__EMPTY_1": "Làm chủ các phương pháp phân tích thiết kế giải thuật, lập trình hướng đối tượng, quy trình công nghệ phần mềm và các kiến trúc hệ thống hiện đại (Web, Mobile, Enterprise) để xây dựng giải pháp phần mềm tối ưu.",
-    "__EMPTY_2": "ITP101, OOP201, DSA201, AAD201, SWE201, SAD202, WEB201, WEB202, MOB201, AJP201",
+    "__EMPTY": "Tư duy phản biện, sáng tạo và khởi nghiệp",
+    "__EMPTY_1": "Phát triển tư duy phản biện, khả năng sáng tạo và tinh thần khởi nghiệp để thích ứng với “Kỷ nguyên số và Trí tuệ nhân tạo” và sự biến đổi của môi trường kinh doanh, xã hội.",
+    "__EMPTY_2": "PI3.1: Phân tích và phản biện logic, thuyết phục, dựa trên cơ sở khoa học. PI3.2: Đề xuất giải pháp mới, sáng tạo. PI3.3: Hình thành ý tưởng và kế hoạch triển khai dự án khởi nghiệp.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Làm chủ kỹ năng phát triển ứng dụng & kiến trúc phần mềm"
+    "__EMPTY_4": "Làm chủ tư duy phản biện, sáng tạo và khởi nghiệp"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO4",
-    "__EMPTY": "Chuyên sâu Công nghệ tiên tiến",
-    "__EMPTY_1": "Cập nhật và vận dụng kiến thức chuyên sâu thuộc các lĩnh vực công nghệ mới như Trí tuệ nhân tạo (AI), Chuỗi khối (Blockchain), Internet kết nối vạn vật (IoT), Điện toán đám mây (Cloud) và Hệ thống phân tán vào các ứng dụng thực tế.",
-    "__EMPTY_2": "AFI201, BCB101, ABC301, IAD201, CLC301, DSY301, NLP301, IMP201, RPA301",
+    "__EMPTY": "Trách nhiệm nghề nghiệp và học tập suốt đời",
+    "__EMPTY_1": "Thực hiện trách nhiệm nghề nghiệp, chủ động tiếp thu và áp dụng kiến thức mới để đáp ứng yêu cầu công việc và sự thay đổi của môi trường.",
+    "__EMPTY_2": "PI4.1: Cân nhắc lợi ích cộng đồng, xã hội và bảo vệ môi trường. PI4.2: Chủ động tiếp thu và áp dụng kiến thức mới trong học tập và công việc.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Làm chủ việc nghiên cứu & triển khai công nghệ mới nổi"
+    "__EMPTY_4": "Làm chủ trách nhiệm nghề nghiệp và năng lực thích ứng"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO5",
-    "__EMPTY": "Kỹ năng Lập trình & Kỹ thuật Phần mềm",
-    "__EMPTY_1": "Thành thạo kỹ năng viết mã nguồn sạch (clean code), gỡ lỗi, kiểm thử phần mềm (Testing), quản lý phiên bản mã nguồn (Git) và triển khai ứng dụng trên các nền tảng đa dạng (Desktop, Web, Mobile, Cloud).",
-    "__EMPTY_2": "ITP101, OOP201, DSA201, PRW201, MOB201, SWE201, BJP201, SOT301, NEP301, AIP202, SOP301",
+    "__EMPTY": "Ngoại ngữ và điều kiện nghề nghiệp",
+    "__EMPTY_1": "Đạt chuẩn về ngoại ngữ, công nghệ thông tin cơ bản, giáo dục quốc phòng - an ninh và giáo dục thể chất theo quy định hiện hành.",
+    "__EMPTY_2": "PI5.1: Ngoại ngữ bậc 3/6 hoặc tương đương. PI5.2: Kỹ năng công nghệ thông tin cơ bản. PI5.3: Giáo dục quốc phòng - an ninh. PI5.4: Giáo dục thể chất.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Thành thạo kỹ thuật lập trình, gỡ lỗi & kiểm thử chất lượng"
+    "__EMPTY_4": "Đáp ứng chuẩn ngoại ngữ, CNTT cơ bản và điều kiện đào tạo"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO6",
-    "__EMPTY": "Kỹ năng Tư duy Phân tích & Giải quyết vấn đề",
-    "__EMPTY_1": "Có khả năng khảo sát nghiệp vụ thực tế, xác định bài toán, lựa chọn cấu trúc dữ liệu - thuật toán - công nghệ phù hợp để thiết kế giải pháp tổng thể giải quyết các vấn đề phức tạp trong kỹ thuật và doanh nghiệp.",
-    "__EMPTY_2": "ISD201, OOD201, NED301, DDS301, ISD202, ECO301, HCI301",
+    "__EMPTY": "Kiến thức hệ thống CNTT và ứng dụng",
+    "__EMPTY_1": "Hiểu biết và vận dụng kiến thức về hệ thống phần mềm, phần cứng, mạng máy tính và truyền thông, cũng như vai trò và ứng dụng của CNTT trong kỷ nguyên số.",
+    "__EMPTY_2": "PI6.1: Hiểu chức năng phần mềm và phần cứng. PI6.2: Vận dụng mạng máy tính và truyền thông. PI6.3: Áp dụng CNTT để giải quyết vấn đề thực tiễn.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Làm chủ tư duy phân tích giải pháp hệ thống tổng thể"
+    "__EMPTY_4": "Làm chủ kiến thức nền tảng hệ thống CNTT"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO7",
-    "__EMPTY": "Kỹ năng Ngoại ngữ & Giao tiếp Chuyên môn",
-    "__EMPTY_1": "Sử dụng hiệu quả Tiếng Anh (hoặc Tiếng Nhật / Tiếng Hàn) trong giao tiếp, đọc hiểu tài liệu kỹ thuật, viết báo cáo giải pháp và thuyết trình chuyên môn trước đối tác, hội đồng hoặc khách hàng.",
-    "__EMPTY_2": "EIT301, CMB105, PRM301, FIP402, BAE101, BAE102, BAE103, BAE104, EIT302, BAJ101, INJ202, BAK101, INK302",
-    "__EMPTY_3": "R (Reinforce)",
-    "__EMPTY_4": "Củng cố phản xạ giao tiếp & báo cáo kỹ thuật đa ngôn ngữ"
+    "__EMPTY": "Lập trình và quản lý dự án phần mềm",
+    "__EMPTY_1": "Thành thạo kỹ năng lập trình máy tính, thu thập, phân tích và tổng hợp yêu cầu người sử dụng để thiết kế và quản lý các dự án phần mềm.",
+    "__EMPTY_2": "PI7.1: Sử dụng ít nhất một ngôn ngữ lập trình. PI7.2: Thu thập và phân tích yêu cầu để thiết kế hệ thống. PI7.3: Quản lý dự án từ khởi đầu đến hoàn thành.",
+    "__EMPTY_3": "M (Mastery)",
+    "__EMPTY_4": "Làm chủ lập trình và quản lý dự án phần mềm"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO8",
-    "__EMPTY": "Kỹ năng Làm việc nhóm & Quản lý Dự án",
-    "__EMPTY_1": "Thành thạo kỹ năng làm việc nhóm, điều phối công việc, lập kế hoạch, kiểm soát tiến độ và quản lý rủi ro dự án phần mềm theo các mô hình Agile/Scrum hoặc PMBOK.",
-    "__EMPTY_2": "PRM301, ETR312, AAD202, ISD202, SOP301, FIP402",
+    "__EMPTY": "Đảm bảo chất lượng và tài liệu phần mềm",
+    "__EMPTY_1": "Đánh giá và đảm bảo chất lượng phần mềm, kiểm thử, bảo trì và xây dựng tài liệu kỹ thuật, hướng dẫn sử dụng hệ thống hiệu quả.",
+    "__EMPTY_2": "PI8.1: Kiểm thử để đảm bảo chất lượng. PI8.2: Bảo trì, cập nhật và nâng cấp phần mềm. PI8.3: Xây dựng tài liệu kỹ thuật và hướng dẫn sử dụng.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Làm chủ kỹ năng điều phối dự án & làm việc nhóm chuyên nghiệp"
+    "__EMPTY_4": "Làm chủ kiểm thử, bảo trì và tài liệu phần mềm"
   },
   {
     "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO9",
-    "__EMPTY": "Tác phong Nghề nghiệp & Đạo đức CNTT",
-    "__EMPTY_1": "Thực hiện đúng các quy định về an toàn thông tin, tuân thủ bản quyền phần mềm, bảo mật dữ liệu cá nhân/doanh nghiệp và thể hiện đạo đức nghề nghiệp, tính kiên trì, cẩn trọng trong công việc kỹ thuật.",
-    "__EMPTY_2": "BIN101, DBS201, SWE201, AFI201, PRT401, INT402",
-    "__EMPTY_3": "R (Reinforce)",
-    "__EMPTY_4": "Củng cố ý thức tuân thủ pháp luật, đạo đức & an toàn dữ liệu"
-  },
-  {
-    "DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)": "PLO10",
-    "__EMPTY": "Tự học & Thích ứng Chuyển đổi số",
-    "__EMPTY_1": "Có năng lực tự học, tự nghiên cứu, chủ động cập nhật các xu hướng công nghệ mới nổi và sẵn sàng thích ứng với sự thay đổi liên tục của thị trường lao động và nền kinh tế số.",
-    "__EMPTY_2": "SRU104, DGE101, NTO301, PRT401, INT402, FIP402",
+    "__EMPTY": "Giải quyết vấn đề kỹ thuật phần mềm",
+    "__EMPTY_1": "Áp dụng kiến thức cơ sở, chuyên ngành và quản lý dự án để giải quyết các vấn đề kỹ thuật trong xây dựng và phát triển phần mềm máy tính.",
+    "__EMPTY_2": "PI9.1: Vận dụng khoa học kỹ thuật và Toán chuyên ngành CNTT. PI9.2: Ứng dụng phương pháp và công cụ phát triển phần mềm. PI9.3: Đánh giá, phân tích và giải quyết vấn đề kỹ thuật.",
     "__EMPTY_3": "M (Mastery)",
-    "__EMPTY_4": "Làm chủ năng lực tự nghiên cứu & thích ứng công nghệ mới"
+    "__EMPTY_4": "Làm chủ giải quyết vấn đề kỹ thuật trong phát triển phần mềm"
   }
 ]
