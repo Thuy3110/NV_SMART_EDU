@@ -4,17 +4,22 @@ const prisma = new PrismaClient();
 
 async function findOrCreatePlo(majorId: number, code: string, description: string) {
   const existing = await prisma.pLO.findFirst({ where: { majorId, code } });
-  return existing ?? prisma.pLO.create({
-    data: { majorId, code, description, targetPercent: 75, directTargetPercent: 75 },
-  });
+  return existing
+    ? prisma.pLO.update({
+        where: { id: existing.id },
+        data: { description, targetPercent: 75, directTargetPercent: 75, isGroupHeader: false, parentId: null },
+      })
+    : prisma.pLO.create({
+        data: { majorId, code, description, targetPercent: 75, directTargetPercent: 75, isGroupHeader: false },
+      });
 }
 
 async function main() {
-  // 1. Đảm bảo năm học 2025 tồn tại
+  // 1. Đảm bảo năm học 2026 tồn tại
   const academicYear = await prisma.academicYear.upsert({
-    where: { year: 2025 },
+    where: { year: 2026 },
     update: {},
-    create: { year: 2025 },
+    create: { year: 2026 },
   });
 
   // 2. Tìm ngành chính thức Công nghệ thông tin (CNTT)
@@ -38,19 +43,32 @@ async function main() {
     create: { majorId: cntt.id, academicYearId: academicYear.id },
   });
 
-  // 3. Đảm bảo 10 Chuẩn đầu ra (PLO) của ngành CNTT
+  // 3. Cập nhật bộ Chuẩn đầu ra ngành CNTT theo CTĐT 2026 (PLO1-PLO9)
   const plos = await Promise.all([
-    findOrCreatePlo(cntt.id, 'PLO1', 'Kiến thức Đại cương & Nền tảng Khoa học: Vận dụng thành thạo kiến thức về lý luận chính trị, toán học và phương pháp nghiên cứu khoa học vào mô hình hóa các bài toán tin học.'),
-    findOrCreatePlo(cntt.id, 'PLO2', 'Cơ sở Công nghệ thông tin & Máy tính: Nắm vững nguyên lý hoạt động của máy tính, kiến trúc phần cứng, hệ điều hành, mạng máy tính, cơ sở dữ liệu và an toàn thông tin.'),
-    findOrCreatePlo(cntt.id, 'PLO3', 'Phân tích, Thiết kế & Phát triển Phần mềm: Áp dụng các quy trình phát triển phần mềm chuẩn, phân tích yêu cầu, thiết kế kiến trúc và kiểm thử chất lượng phần mềm.'),
-    findOrCreatePlo(cntt.id, 'PLO4', 'Chuyên sâu Công nghệ tiên tiến: Triển khai các giải pháp Trí tuệ nhân tạo (AI), Điện toán đám mây (Cloud) và Dữ liệu lớn (Big Data).'),
-    findOrCreatePlo(cntt.id, 'PLO5', 'Kỹ năng Lập trình & Kỹ thuật Phần mềm: Thành thạo các ngôn ngữ lập trình hiện đại, quy chuẩn viết mã sạch (Clean Code), kiểm thử tự động và quản lý mã nguồn Git.'),
-    findOrCreatePlo(cntt.id, 'PLO6', 'Kỹ năng Tư duy Phân tích & Giải quyết vấn đề: Khả năng tư duy phản biện, phân tích logic và giải quyết các bài toán kỹ thuật phức tạp.'),
-    findOrCreatePlo(cntt.id, 'PLO7', 'Kỹ năng Ngoại ngữ & Giao tiếp Chuyên môn: Sử dụng Tiếng Anh chuyên ngành thành thạo, viết tài liệu kỹ thuật và thuyết trình giải pháp công nghệ hiệu quả.'),
-    findOrCreatePlo(cntt.id, 'PLO8', 'Kỹ năng Làm việc nhóm & Quản lý Dự án: Hợp tác hiệu quả trong nhóm đa ngành, ứng dụng các phương pháp quản trị dự án Agile/Scrum.'),
-    findOrCreatePlo(cntt.id, 'PLO9', 'Tác phong Nghề nghiệp & Đạo đức CNTT: Tuân thủ pháp luật, đạo đức nghề nghiệp, bảo vệ quyền riêng tư và sở hữu trí tuệ trong kỷ nguyên số.'),
-    findOrCreatePlo(cntt.id, 'PLO10', 'Tự học & Thích ứng Chuyển đổi số: Khả năng tự nghiên cứu, cập nhật công nghệ mới và học tập suốt đời trong môi trường công nghệ biến đổi nhanh.'),
+    findOrCreatePlo(cntt.id, 'PLO1', 'Vận dụng kiến thức nền tảng về khoa học xã hội, kinh tế và pháp luật để học tập, nghiên cứu và giải quyết các vấn đề trong lĩnh vực chuyên môn. PI1.1: Vận dụng kiến thức cơ bản về lý luận chính trị để phân tích và xử lý các vấn đề liên quan đến chuyên ngành. PI1.2: Áp dụng kiến thức kinh tế và pháp luật nhằm hỗ trợ học tập, nghiên cứu và thực hiện công việc chuyên môn.'),
+    findOrCreatePlo(cntt.id, 'PLO2', 'Giao tiếp và hợp tác hiệu quả trong môi trường làm việc. PI2.1: Phối hợp hiệu quả trong các hoạt động nhóm bằng cách hợp tác, chia sẻ trách nhiệm lãnh đạo và xây dựng môi trường làm việc hòa nhập, hợp tác. PI2.2: Thể hiện kỹ năng giao tiếp và thuyết trình hiệu quả với nhiều đối tượng khác nhau trong môi trường học tập và làm việc.'),
+    findOrCreatePlo(cntt.id, 'PLO3', 'Phát triển tư duy phản biện, khả năng sáng tạo và tinh thần khởi nghiệp để thích ứng với bối cảnh "Kỷ nguyên số và Trí tuệ nhân tạo" cũng như sự biến đổi của môi trường kinh doanh và xã hội. PI3.1: Phân tích và phản biện các quan điểm của người khác một cách logic, thuyết phục và dựa trên cơ sở khoa học. PI3.2: Đề xuất các giải pháp mới, sáng tạo để giải quyết vấn đề trong lĩnh vực chuyên môn, dựa trên phân tích và cơ sở khoa học. PI3.3: Hình thành ý tưởng và xây dựng kế hoạch triển khai cho các dự án khởi nghiệp, đảm bảo tính khả thi và sáng tạo.'),
+    findOrCreatePlo(cntt.id, 'PLO4', 'Thực hiện trách nhiệm nghề nghiệp, chủ động tiếp thu và áp dụng kiến thức mới để đáp ứng yêu cầu công việc và sự thay đổi của môi trường. PI4.1: Thực hiện trách nhiệm nghề nghiệp trong xử lý công việc, đảm bảo cân nhắc lợi ích cộng đồng, xã hội và bảo vệ môi trường. PI4.2: Chủ động tiếp thu và áp dụng kiến thức mới trong học tập và công việc sau khi tốt nghiệp để đáp ứng yêu cầu nghề nghiệp và sự thay đổi của môi trường.'),
+    findOrCreatePlo(cntt.id, 'PLO5', 'Đạt chuẩn về ngoại ngữ, công nghệ thông tin cơ bản, giáo dục quốc phòng - an ninh và giáo dục thể chất theo quy định hiện hành. PI5.1: Đạt chuẩn năng lực ngoại ngữ bậc 3/6 theo Khung năng lực Ngoại ngữ Việt Nam hoặc tương đương. PI5.2: Đạt chuẩn kỹ năng công nghệ thông tin cơ bản theo quy định hiện hành. PI5.3: Đạt chuẩn giáo dục quốc phòng và an ninh theo quy định hiện hành. PI5.4: Đạt chuẩn về giáo dục thể chất theo quy định hiện hành.'),
+    findOrCreatePlo(cntt.id, 'PLO6', 'Hiểu biết và vận dụng kiến thức về hệ thống phần mềm, phần cứng, mạng máy tính và truyền thông, cũng như vai trò và ứng dụng của CNTT trong kỷ nguyên số. PI6.1: Hiểu biết cơ bản về chức năng của phần mềm và phần cứng. PI6.2: Vận dụng kiến thức về mạng máy tính và truyền thông trong kỷ nguyên số. PI6.3: Áp dụng công nghệ thông tin để giải quyết các vấn đề trong thực tiễn.'),
+    findOrCreatePlo(cntt.id, 'PLO7', 'Thành thạo kỹ năng lập trình máy tính, thu thập, phân tích và tổng hợp yêu cầu từ người sử dụng để thiết kế và quản lý các dự án phần mềm. PI7.1: Sử dụng thành thạo ít nhất một ngôn ngữ lập trình để phát triển phần mềm. PI7.2: Thu thập và phân tích yêu cầu từ người sử dụng để thiết kế hệ thống phần mềm. PI7.3: Quản lý dự án phần mềm từ giai đoạn khởi đầu đến khi hoàn thành.'),
+    findOrCreatePlo(cntt.id, 'PLO8', 'Đánh giá và đảm bảo chất lượng phần mềm, kiểm thử, bảo trì và xây dựng tài liệu kỹ thuật, hướng dẫn sử dụng hệ thống hiệu quả. PI8.1: Thực hiện kiểm thử phần mềm để đảm bảo chất lượng. PI8.2: Bảo trì, cập nhật và nâng cấp phần mềm theo yêu cầu người dùng. PI8.3: Xây dựng tài liệu kỹ thuật và hướng dẫn sử dụng hệ thống phần mềm một cách rõ ràng và chi tiết.'),
+    findOrCreatePlo(cntt.id, 'PLO9', 'Áp dụng kiến thức cơ sở, chuyên ngành và quản lý dự án để giải quyết các vấn đề kỹ thuật trong xây dựng và phát triển phần mềm máy tính. PI9.1: Vận dụng các kiến thức về khoa học kỹ thuật, chú trọng về Toán chuyên ngành công nghệ thông tin trong việc phát triển phần mềm. PI9.2: Ứng dụng các phương pháp và công cụ trong việc phát triển phần mềm. PI9.3: Đánh giá và phân tích, giải quyết các vấn đề kỹ thuật trong quá trình phát triển phần mềm.'),
   ]);
+
+  // CTĐT 2026 chỉ sử dụng PLO1-PLO9. Chỉ xóa PLO10 nếu chưa được ma trận tham chiếu.
+  await prisma.pLO.deleteMany({
+    where: {
+      majorId: cntt.id,
+      code: 'PLO10',
+      matrices: { none: {} },
+    },
+  });
+
+  const plo2026 = await prisma.pLO.findMany({
+    where: { majorId: cntt.id, code: { startsWith: 'PLO' } },
+    orderBy: { code: 'asc' },
+  });
 
   // 4. Cập nhật chỉ số đánh giá tổng hợp cho ngành CNTT
   const assessment = await prisma.assessment.findFirst({ where: { majorId: cntt.id } });
@@ -69,8 +87,8 @@ async function main() {
     });
 
     const ploOffsetMap = new Map<number, number>();
-    cntt.plos.forEach((plo, idx) => {
-      const offsets = [0.3, 0.0, 0.7, -0.3, 0.5, 0.0, -0.8, 0.3, 1.0, 0.0];
+    plo2026.forEach((plo, idx) => {
+      const offsets = [0.3, 0.0, 0.7, -0.3, 0.5, 0.0, -0.8, 0.3, 1.0];
       ploOffsetMap.set(plo.id, offsets[idx % offsets.length]);
     });
 
@@ -120,11 +138,11 @@ async function main() {
     update: {
       title: 'Khảo sát trải nghiệm học tập và chuẩn đầu ra ngành CNTT',
       enabled: true,
-      year: '2025-2026',
+      year: '2026-2027',
       classes: 'CNTT',
     },
     create: {
-      year: '2025-2026',
+      year: '2026-2027',
       code: 'KS-SV-CNTT',
       title: 'Khảo sát trải nghiệm học tập và chuẩn đầu ra ngành CNTT',
       description: 'Phiếu khảo sát đo lường mức độ đạt chuẩn đầu ra và trải nghiệm học tập của sinh viên ngành Công nghệ thông tin.',
