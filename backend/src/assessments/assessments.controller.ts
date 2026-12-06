@@ -19,4 +19,12 @@ export class AssessmentsController {
   ) {
     return this.assessmentsService.getPloResults(Number(majorId), Number(cohortYear));
   }
+
+  @Get('clo-template')
+  getCloTemplate(
+    @Query('majorId') majorId: string,
+    @Query('cohortYear') cohortYear: string,
+  ) {
+    return this.assessmentsService.getCloTemplate(Number(majorId), Number(cohortYear));
+  }
 }

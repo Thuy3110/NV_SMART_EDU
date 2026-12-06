@@ -7,11 +7,11 @@ import IndirectAssessmentConfigModal from "../components/IndirectAssessmentConfi
 import { AnalysisConfig, Major } from "./types";
 import { SlidersHorizontal, Download } from "lucide-react";
 
-// Helper to generate dynamic cohorts based on the current calendar year (from current year down to 2023)
+// Helper to generate dynamic cohorts based on the current calendar year (from current year down to 2022)
 const generateCohorts = () => {
   const currentYear = new Date().getFullYear();
   const list = [];
-  for (let year = currentYear; year >= 2023; year--) {
+  for (let year = currentYear; year >= 2022; year--) {
     const kNum = year - 2000;
     list.push({
       value: `K${kNum}-${year}`,

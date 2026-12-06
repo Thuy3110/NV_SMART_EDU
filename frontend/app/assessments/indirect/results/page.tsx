@@ -206,12 +206,86 @@ function ResultsPageContent() {
     }
   }, [cohortYear, selectedMajorId]);
 
-  function downloadTemplate() {
-    const worksheet = XLSX.utils.aoa_to_sheet([importHeaders]);
-    worksheet["!cols"] = importHeaders.map((header) => ({ wch: Math.max(header.length + 3, 16) }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Diem CLO");
-    XLSX.writeFile(workbook, "Mau-nhap-diem-CLO.xlsx");
+  async function downloadTemplate() {
+    setError("");
+    setMessage("");
+
+    const parsedYear = Number(cohortYear);
+    if (!selectedMajorId || !Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2200) {
+      const worksheet = XLSX.utils.aoa_to_sheet([importHeaders]);
+      worksheet["!cols"] = importHeaders.map((header) => ({ wch: Math.max(header.length + 3, 16) }));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Diem CLO");
+      XLSX.writeFile(workbook, "Mau-nhap-diem-CLO.xlsx");
+      return;
+    }
+
+    try {
+      const params = new URLSearchParams({
+        majorId: selectedMajorId,
+        cohortYear: String(parsedYear),
+      });
+      const response = await fetch(`${API_BASE}/assessments/clo-template?${params}`, {
+        cache: "no-store",
+        headers: authorizationHeader(),
+      });
+      if (!response.ok) {
+        throw new Error(`Không tải được mẫu theo ngành (HTTP ${response.status}).`);
+      }
+
+      const data = (await response.json()) as {
+        majorCode: string;
+        cohortYear: number;
+        studentCount: number;
+        courseCloCount: number;
+        rows: Array<{
+          studentCode: string;
+          studentName: string;
+          majorCode: string;
+          cohortYear: number;
+          courseCode: string;
+          cloCode: string;
+          score: number | "";
+        }>;
+      };
+
+      const sheetData: Array<Array<string | number>> = [
+        importHeaders,
+        ...data.rows.map((r) => [
+          r.studentCode,
+          r.studentName,
+          r.majorCode,
+          r.cohortYear,
+          r.courseCode,
+          r.cloCode,
+          r.score,
+        ]),
+      ];
+
+      const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+      worksheet["!cols"] = [
+        { wch: 15 },
+        { wch: 24 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 10 },
+      ];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Diem CLO");
+      XLSX.writeFile(workbook, `Mau-nhap-diem-CLO-${data.majorCode}-K${data.cohortYear}.xlsx`);
+
+      if (data.rows.length > 0) {
+        setMessage(
+          `Đã tải mẫu Excel ngành ${data.majorCode} khóa ${data.cohortYear} (${data.studentCount} sinh viên, ${data.courseCloCount} CLO, ${data.rows.length} dòng). Bạn chỉ cần nhập cột score (dòng nào không nhập có thể xóa hoặc để trống).`
+        );
+      } else {
+        setMessage(`Đã tải mẫu Excel ngành ${data.majorCode} khóa ${data.cohortYear} (chưa có sinh viên hoặc môn học gắn CLO).`);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không thể tải mẫu Excel theo ngành.");
+    }
   }
 
   async function importScores(event: ChangeEvent<HTMLInputElement>) {
@@ -230,32 +304,35 @@ function ResultsPageContent() {
       const nonEmptyRecords = records.filter((record) =>
         Object.values(record).some((value) => String(value).trim() !== ""),
       );
-      const rows = nonEmptyRecords.map((record, index) => {
-        const normalized = new Map(
-          Object.entries(record).map(([key, value]) => [key.trim().toLowerCase(), value]),
-        );
-        const value = (header: string) => normalized.get(header.toLowerCase());
-        const rawScore = String(value("score") ?? "").trim();
-        const row = {
-          studentCode: String(value("studentCode") ?? "").trim(),
-          studentName: String(value("studentName") ?? "").trim(),
-          majorCode: String(value("majorCode") ?? "").trim(),
-          cohortYear: Number(value("cohortYear")),
-          courseCode: String(value("courseCode") ?? "").trim(),
-          cloCode: String(value("cloCode") ?? "").trim(),
-          score: Number(rawScore),
-        };
-        if (
-          !row.studentCode || !row.studentName || !row.majorCode ||
-          !row.courseCode || !row.cloCode ||
-          !Number.isInteger(row.cohortYear) || !rawScore || !Number.isFinite(row.score)
-        ) {
-          throw new Error(`Dòng ${index + 2}: thiếu cột bắt buộc hoặc dữ liệu không hợp lệ.`);
-        }
-        return row;
-      }).filter((row) =>
-        row.studentCode || row.studentName || row.majorCode || row.courseCode || row.cloCode,
-      );
+      const rows = nonEmptyRecords
+        .map((record, index) => {
+          const normalized = new Map(
+            Object.entries(record).map(([key, value]) => [key.trim().toLowerCase(), value]),
+          );
+          const value = (header: string) => normalized.get(header.toLowerCase());
+          const rawScore = String(value("score") ?? "").trim();
+          // Bỏ qua những dòng người dùng để trống cột score (chưa chấm điểm)
+          if (!rawScore) return null;
+
+          const row = {
+            studentCode: String(value("studentCode") ?? "").trim(),
+            studentName: String(value("studentName") ?? "").trim(),
+            majorCode: String(value("majorCode") ?? "").trim(),
+            cohortYear: Number(value("cohortYear")),
+            courseCode: String(value("courseCode") ?? "").trim(),
+            cloCode: String(value("cloCode") ?? "").trim(),
+            score: Number(rawScore),
+          };
+          if (
+            !row.studentCode || !row.studentName || !row.majorCode ||
+            !row.courseCode || !row.cloCode ||
+            !Number.isInteger(row.cohortYear) || !Number.isFinite(row.score)
+          ) {
+            throw new Error(`Dòng ${index + 2}: thiếu cột bắt buộc hoặc dữ liệu không hợp lệ.`);
+          }
+          return row;
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
 
       if (rows.length === 0) throw new Error("File không có dòng điểm CLO.");
       if (!selectedMajor) throw new Error("Hãy chọn ngành trước khi nhập điểm.");
@@ -344,9 +421,9 @@ function ResultsPageContent() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
+              <button
               type="button"
-              onClick={downloadTemplate}
+              onClick={() => void downloadTemplate()}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
             >
               <FileSpreadsheet size={16} />

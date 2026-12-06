@@ -181,35 +181,45 @@ export default function ImportPage() {
     }
   }
 
-  // Xử lý mảng thô thành preview và kiểm tra lỗi logic
+  // Xử lý mảng thô thành preview và kiểm tra lỗi logic (tự động bỏ qua dòng để trống điểm)
   function processRawRecords(data: Array<Record<string, unknown>>) {
-    const rows = data.map((record, index) => {
-      const studentCode = valueOf(record, ["MaSV", "studentCode", "maSinhVien"]);
-      const courseCodeVal = valueOf(record, ["MaMH", "courseCode", "maHocPhan"]) || course?.code || "";
-      const code = valueOf(record, ["MaCLO", "cloCode", "clo"]) || cloCode || (clos[0]?.code ?? "");
-      const raw = valueOf(record, ["Diem", "score", "diemClo"]);
-      const score = Number(raw);
-      const errors: string[] = [];
+    const rows = data
+      .map((record, index) => {
+        const studentCode = valueOf(record, ["MaSV", "studentCode", "maSinhVien"]);
+        const courseCodeVal = valueOf(record, ["MaMH", "courseCode", "maHocPhan"]) || course?.code || "";
+        const code = valueOf(record, ["MaCLO", "cloCode", "clo"]) || cloCode || (clos[0]?.code ?? "");
+        const raw = valueOf(record, ["Diem", "score", "diemClo"]);
 
-      if (!studentCode) errors.push("Thiếu MaSV");
-      if (!courseCodeVal) errors.push("Thiếu MaMH");
-      if (!code) errors.push("Thiếu MaCLO");
-      if (raw === "" || !Number.isFinite(score) || score < 0 || score > 10) errors.push("Điểm phải từ 0 đến 10");
-      if (course && normalizeCourseCode(courseCodeVal) !== normalizeCourseCode(course.code))
-        errors.push("Sai học phần đã chọn");
-      if (cloCode && code.toLowerCase() !== cloCode.toLowerCase()) errors.push("Sai CLO đã chọn");
+        // Nếu người dùng để trống cột Diem thì bỏ qua dòng này (chưa chấm)
+        if (raw === "") return null;
 
-      return {
-        id: "row-" + (index + 1),
-        studentCode,
-        courseCode: courseCodeVal,
-        cloCode: code,
-        score: raw !== "" && Number.isFinite(score) ? score : raw,
-        rowNumber: index + 1,
-        status: (errors.length ? "invalid" : "valid") as "valid" | "invalid",
-        message: errors.join("; "),
-      };
-    });
+        const score = Number(raw);
+        const errors: string[] = [];
+
+        if (!studentCode) errors.push("Thiếu MaSV");
+        if (!courseCodeVal) errors.push("Thiếu MaMH");
+        if (!code) errors.push("Thiếu MaCLO");
+        if (!Number.isFinite(score) || score < 0 || score > 10) errors.push("Điểm phải từ 0 đến 10");
+        if (course && normalizeCourseCode(courseCodeVal) !== normalizeCourseCode(course.code))
+          errors.push("Sai học phần đã chọn");
+        if (cloCode && code.toLowerCase() !== cloCode.toLowerCase()) errors.push("Sai CLO đã chọn");
+
+        return {
+          id: "row-" + (index + 1),
+          studentCode,
+          courseCode: courseCodeVal,
+          cloCode: code,
+          score: Number.isFinite(score) ? score : raw,
+          rowNumber: index + 1,
+          status: (errors.length ? "invalid" : "valid") as "valid" | "invalid",
+          message: errors.join("; "),
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    if (rows.length === 0) {
+      setError("Không có dòng nào đã nhập điểm (cột Diem đang trống).");
+    }
     setPreview(rows);
   }
 
@@ -399,15 +409,90 @@ export default function ImportPage() {
     }
   }
 
-  function downloadTemplate() {
-    const sheet = XLSX.utils.aoa_to_sheet([
-      headers,
-      ["SV001", course?.code || "ITP101", clos[0]?.code || "CLO1", 8.5, ""],
-      ["SV002", course?.code || "ITP101", clos[0]?.code || "CLO1", 7.0, ""],
-    ]);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, "Nhap diem");
-    XLSX.writeFile(book, "mau-nhap-diem-CLO.xlsx");
+  async function downloadTemplate() {
+    setError("");
+    setSuccess("");
+
+    if (!majorId) {
+      const sheet = XLSX.utils.aoa_to_sheet([headers]);
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Nhap diem");
+      XLSX.writeFile(book, "mau-nhap-diem-CLO.xlsx");
+      return;
+    }
+
+    const selectedCohort = cohorts.find((c) => String(c.id) === cohortId);
+    const targetYear = selectedCohort?.year || cohorts[0]?.year || new Date().getFullYear();
+
+    try {
+      setBusy(true);
+      const params = new URLSearchParams({
+        majorId,
+        cohortYear: String(targetYear),
+      });
+      const response = await fetch(`${API}/assessments/clo-template?${params}`, {
+        headers: auth(),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Không tải được mẫu theo ngành (HTTP ${response.status}).`);
+      }
+
+      const data = (await response.json()) as {
+        majorCode: string;
+        cohortYear: number;
+        rows: Array<{
+          studentCode: string;
+          courseCode: string;
+          cloCode: string;
+          score: number | "";
+        }>;
+      };
+
+      let filteredRows = data.rows;
+      if (course) {
+        filteredRows = filteredRows.filter(
+          (r) => normalizeCourseCode(r.courseCode) === normalizeCourseCode(course.code)
+        );
+      }
+      if (cloCode) {
+        filteredRows = filteredRows.filter(
+          (r) => r.cloCode.trim().toUpperCase() === cloCode.trim().toUpperCase()
+        );
+      }
+
+      const sheetData: Array<Array<string | number>> = [
+        headers,
+        ...filteredRows.map((r) => [
+          r.studentCode,
+          r.courseCode,
+          r.cloCode,
+          r.score !== "" ? r.score : "",
+          r.score !== "" ? "Đã có điểm" : "",
+        ]),
+      ];
+
+      const sheet = XLSX.utils.aoa_to_sheet(sheetData);
+      sheet["!cols"] = [
+        { wch: 15 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 10 },
+        { wch: 16 },
+      ];
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Nhap diem");
+      const suffix = course ? `-${course.code}` : "";
+      XLSX.writeFile(book, `mau-nhap-diem-CLO-${data.majorCode}-K${data.cohortYear}${suffix}.xlsx`);
+
+      setSuccess(
+        `Đã tải mẫu Excel ngành ${data.majorCode} khóa ${data.cohortYear} (${filteredRows.length} dòng). Dòng nào đã có điểm sẽ hiện sẵn, dòng chưa có điểm được để trống để bạn tự nhập.`
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không thể tải file Excel mẫu.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -423,8 +508,9 @@ export default function ImportPage() {
             </p>
           </div>
           <button
-            onClick={downloadTemplate}
-            className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-medium text-blue-700 shadow-sm hover:bg-slate-50 transition"
+            onClick={() => void downloadTemplate()}
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-medium text-blue-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 transition"
           >
             <Download size={17} />
             Tải file Excel mẫu

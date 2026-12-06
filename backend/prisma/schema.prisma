@@ -197,6 +197,7 @@ model Course {
   cloMappings CourseCLO[]
 }
 
+
 model CourseYear {
   id Int @id @default(autoincrement())
 
