@@ -354,4 +354,131 @@ export class AssessmentsService {
       students: resultStudents,
     };
   }
+
+  async getCloTemplate(majorId: number, cohortYear: number) {
+    if (!Number.isInteger(majorId) || majorId <= 0) {
+      throw new BadRequestException('Ngành không hợp lệ.');
+    }
+    if (!Number.isInteger(cohortYear) || cohortYear < 1900 || cohortYear > 2200) {
+      throw new BadRequestException('Năm khóa không hợp lệ.');
+    }
+
+    const major = await this.prisma.major.findUnique({
+      where: { id: majorId },
+      select: { id: true, code: true, name: true },
+    });
+    if (!major) {
+      throw new NotFoundException('Không tìm thấy ngành đào tạo.');
+    }
+
+    const [students, matrixPairs, existingScores] = await Promise.all([
+      this.prisma.student.findMany({
+        where: { majorId, cohortYear },
+        orderBy: { studentCode: 'asc' },
+        select: { id: true, studentCode: true, fullName: true },
+      }),
+      this.prisma.matrix.findMany({
+        where: { plo: { majorId }, courseId: { not: null } },
+        distinct: ['courseId', 'cloId'],
+        select: {
+          courseId: true,
+          cloId: true,
+          course: { select: { code: true, semester: true } },
+          clo: { select: { code: true } },
+        },
+        orderBy: [
+          { course: { semester: 'asc' } },
+          { course: { code: 'asc' } },
+          { clo: { code: 'asc' } },
+        ],
+      }),
+      this.prisma.studentCloScore.findMany({
+        where: { student: { majorId, cohortYear } },
+        select: { studentId: true, courseId: true, cloId: true, score: true },
+      }),
+    ]);
+
+    let courseCloPairs: Array<{ courseId: number; cloId: number; courseCode: string; cloCode: string }> =
+      matrixPairs
+        .filter((item) => item.courseId && item.course)
+        .map((item) => ({
+          courseId: item.courseId!,
+          cloId: item.cloId,
+          courseCode: item.course!.code,
+          cloCode: item.clo.code,
+        }));
+
+    // Nếu ngành chưa thiết lập ma trận PLO thì lấy từ bảng CourseCLO
+    if (courseCloPairs.length === 0) {
+      const courseClos = await this.prisma.courseCLO.findMany({
+        where: { course: { majorId } },
+        select: {
+          courseId: true,
+          cloId: true,
+          course: { select: { code: true } },
+          clo: { select: { code: true } },
+        },
+        orderBy: [{ course: { code: 'asc' } }, { clo: { code: 'asc' } }],
+      });
+      courseCloPairs = courseClos.map((item) => ({
+        courseId: item.courseId,
+        cloId: item.cloId,
+        courseCode: item.course.code,
+        cloCode: item.clo.code,
+      }));
+    }
+
+    const scoreMap = new Map<string, number>();
+    for (const s of existingScores) {
+      scoreMap.set(`${s.studentId}:${s.courseId}:${s.cloId}`, s.score);
+    }
+
+    const rows: Array<{
+      studentCode: string;
+      studentName: string;
+      majorCode: string;
+      cohortYear: number;
+      courseCode: string;
+      cloCode: string;
+      score: number | '';
+    }> = [];
+
+    if (students.length > 0 && courseCloPairs.length > 0) {
+      for (const student of students) {
+        for (const pair of courseCloPairs) {
+          const existingScore = scoreMap.get(`${student.id}:${pair.courseId}:${pair.cloId}`);
+          rows.push({
+            studentCode: student.studentCode,
+            studentName: student.fullName,
+            majorCode: major.code,
+            cohortYear,
+            courseCode: pair.courseCode,
+            cloCode: pair.cloCode,
+            score: existingScore !== undefined ? existingScore : '',
+          });
+        }
+      }
+    } else if (courseCloPairs.length > 0) {
+      for (const pair of courseCloPairs) {
+        rows.push({
+          studentCode: '',
+          studentName: '',
+          majorCode: major.code,
+          cohortYear,
+          courseCode: pair.courseCode,
+          cloCode: pair.cloCode,
+          score: '',
+        });
+      }
+    }
+
+    return {
+      majorCode: major.code,
+      majorName: major.name,
+      cohortYear,
+      studentCount: students.length,
+      courseCloCount: courseCloPairs.length,
+      rows,
+    };
+  }
 }

@@ -121,17 +121,40 @@ function MatrixViewContent() {
         } catch {
           throw new Error("Dữ liệu ma trận/ngành bị lỗi định dạng. Hãy kiểm tra cấu hình đã lưu.");
         }
+        // Đồng bộ thêm liên kết từ bảng Matrix (CLO-PLO) nếu có
+        try {
+          const cloPloRes = await fetch(`${API_BASE}/matrices/clo-plo/${majorId}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (cloPloRes.ok) {
+            const cloPloData = await cloPloRes.json() as {
+              rows?: Array<{ courseId: number | null; ploId: number; level: number }>;
+            };
+            for (const row of cloPloData.rows ?? []) {
+              if (row.courseId && row.ploId && row.level > 0) {
+                const key = `${row.courseId}-${row.ploId}`;
+                if (!parsedMatrix[key]) {
+                  parsedMatrix[key] = row.level;
+                }
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua nếu endpoint clo-plo chưa phản hồi
+        }
+
         setMatrixValues(parsedMatrix);
         setSavedMatrixValues(parsedMatrix);
         setEnabledCourses(parsedEnabledCourses);
         setMajor(data);
-        // Load I,R,M mapping from static JSON and apply to matrixValues
+        // Load I,R,M mapping from static JSON and apply to matrixValues (giữ nguyên parsedMatrix)
         fetch('/data/irm.json')
           .then((r) => r.json())
           .then((irmData) => {
             // Skip header rows (first two entries)
             const rows = irmData.slice(2);
-            const newValues: Record<string, number | null> = { ...matrixValues };
+            const newValues: Record<string, number | null> = { ...parsedMatrix };
             rows.forEach((row: any) => {
               const ploCode = row["DANH SÁCH CHUẨN ĐẦU RA PLO KÈM MỨC ĐỘ ĐÁNH GIÁ (I, R, M)"]; // PLO code
               const mapping = row["__EMPTY_2"]; // course codes list

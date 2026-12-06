@@ -81,35 +81,27 @@ export class StatisticsService {
   }
 
   async getIndirectDashboardStats() {
-    const userCount = await this.prisma.user.count();
-
-    const assessmentCount = await this.prisma.assessment.count();
-
-    const programCount = await this.prisma.program.count();
-
-    const courseCount = await this.prisma.course.count();
-
-    const easyCount = await this.prisma.matrix.count({
-      where: {
-        level: {
-          lte: 2,
-        },
-      },
-    });
-
-    const mediumCount = await this.prisma.matrix.count({
-      where: {
-        level: 3,
-      },
-    });
-
-    const hardCount = await this.prisma.matrix.count({
-      where: {
-        level: {
-          gte: 4,
-        },
-      },
-    });
+    const [
+      userCount,
+      studentCount,
+      majorCount,
+      assessmentCount,
+      programCount,
+      courseCount,
+      easyCount,
+      mediumCount,
+      hardCount,
+    ] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.student.count(),
+      this.prisma.major.count(),
+      this.prisma.assessment.count(),
+      this.prisma.program.count(),
+      this.prisma.course.count(),
+      this.prisma.matrix.count({ where: { level: { lte: 2 } } }),
+      this.prisma.matrix.count({ where: { level: 3 } }),
+      this.prisma.matrix.count({ where: { level: { gte: 4 } } }),
+    ]);
 
     return {
       // Dữ liệu cho Dashboard
@@ -120,8 +112,8 @@ export class StatisticsService {
 
       // Dữ liệu cho trang Đánh giá gián tiếp
       systemActive: true,
-      studentCount: userCount,
-      majorCount: programCount,
+      studentCount,
+      majorCount,
 
       difficulty: {
         easy: easyCount,
@@ -192,12 +184,8 @@ export class StatisticsService {
       majors,
       academicYears,
     ] = await Promise.all([
-      // Tổng số sinh viên / người dùng hoạt động trong DB
-      this.prisma.user.count({
-        where: {
-          isActive: true,
-        },
-      }),
+      // Tổng số sinh viên thực tế trong DB
+      this.prisma.student.count(),
 
       // Tổng số chương trình đào tạo
       this.prisma.program.count(),
