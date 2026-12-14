@@ -27,4 +27,11 @@ export class AssessmentsController {
   ) {
     return this.assessmentsService.getCloTemplate(Number(majorId), Number(cohortYear));
   }
+
+  @Get('indirect-survey-results')
+  getIndirectSurveyResults(@Query('majorId') majorId?: string) {
+    return this.assessmentsService.getIndirectSurveyResults(
+      majorId ? Number(majorId) : undefined,
+    );
+  }
 }

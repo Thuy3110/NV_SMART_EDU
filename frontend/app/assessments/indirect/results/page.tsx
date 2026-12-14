@@ -68,6 +68,46 @@ interface PloResultsData {
   students: StudentResult[];
 }
 
+interface IndirectSurveyQuestion {
+  id: number;
+  questionText: string;
+  type: string;
+  ploCode: string | null;
+  responseCount: number;
+  averageLikert: number | null;
+  convertedPercent: number | null;
+  achieved: boolean | null;
+}
+
+interface IndirectSurveyForm {
+  id: number;
+  code: string;
+  title: string;
+  year: string;
+  classes: string;
+  isCdr: boolean;
+  enabled: boolean;
+  matchesMajor: boolean;
+  responseCount: number;
+  questionCount: number;
+  averageLikert: number | null;
+  convertedPercent: number | null;
+  achieved: boolean | null;
+  questions: IndirectSurveyQuestion[];
+}
+
+interface IndirectSurveyData {
+  major: { id: number; code: string; name: string } | null;
+  thresholdPercent: number;
+  surveyCount: number;
+  cdrSurveyCount: number;
+  totalResponses: number;
+  overallAverageLikert: number | null;
+  overallPercent: number | null;
+  achieved: boolean | null;
+  forms: IndirectSurveyForm[];
+}
+
 function isMajorSummary(value: unknown): value is MajorSummary {
   if (!value || typeof value !== "object") return false;
   const major = value as Record<string, unknown>;
@@ -98,6 +138,9 @@ function ResultsPageContent() {
   // Khi nhập lại, Number(value) loại bỏ số 0 cũ ở đầu (ví dụ 05 -> 5).
   const [cohortYear, setCohortYear] = useState(String(initialCohortYear));
   const [results, setResults] = useState<PloResultsData | null>(null);
+  const [surveyResults, setSurveyResults] = useState<IndirectSurveyData | null>(null);
+  const [loadingSurveys, setLoadingSurveys] = useState(false);
+  const [activeTab, setActiveTab] = useState<"survey" | "clo">("survey");
   const [loadingMajors, setLoadingMajors] = useState(true);
   const [loadingResults, setLoadingResults] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -179,6 +222,35 @@ function ResultsPageContent() {
     void fetchResults();
     return () => controller.abort();
   }, [cohortYear, selectedMajorId]);
+
+  useEffect(() => {
+    if (!selectedMajorId) return;
+    const controller = new AbortController();
+
+    async function fetchSurveyResults() {
+      setLoadingSurveys(true);
+      try {
+        const response = await fetch(
+          `${API_BASE}/assessments/indirect-survey-results?majorId=${selectedMajorId}`,
+          {
+            cache: "no-store",
+            signal: controller.signal,
+            headers: authorizationHeader(),
+          },
+        );
+        if (response.ok) {
+          setSurveyResults((await response.json()) as IndirectSurveyData);
+        }
+      } catch {
+        // Bỏ qua nếu abort
+      } finally {
+        if (!controller.signal.aborted) setLoadingSurveys(false);
+      }
+    }
+
+    void fetchSurveyResults();
+    return () => controller.abort();
+  }, [selectedMajorId]);
 
   const loadResults = useCallback(async () => {
     if (!selectedMajorId) return;
@@ -477,6 +549,220 @@ function ResultsPageContent() {
           </div>
         )}
 
+        {/* Thanh chuyển chế độ theo đúng chuẩn OBE */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("survey")}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                activeTab === "survey"
+                  ? "bg-blue-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              1. Đánh giá gián tiếp từ Khảo sát (Chuẩn OBE: Likert 1–5 → %)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("clo")}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                activeTab === "clo"
+                  ? "bg-blue-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              2. Nhập & Xem điểm CLO sinh viên theo ngành
+            </button>
+          </div>
+          <span className="px-3 text-xs text-slate-500">
+            {activeTab === "survey"
+              ? "Đo lường từ phiếu khảo sát (SV, cựu SV, doanh nghiệp)"
+              : "Đo lường từ bảng điểm CLO của sinh viên"}
+          </span>
+        </div>
+
+        {/* TAB 1: ĐÁNH GIÁ GIÁN TIẾP TỪ PHIẾU KHẢO SÁT (ĐÚNG LÝ THUYẾT OBE) */}
+        {activeTab === "survey" && (
+          <div className="space-y-5">
+            <section className="grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1.5fr]">
+              <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between text-sm text-slate-500">
+                  <span>Phiếu khảo sát CĐR</span>
+                  <FileSpreadsheet size={18} className="text-blue-700" />
+                </div>
+                <p className="mt-3 text-3xl font-bold">
+                  {loadingSurveys ? "…" : surveyResults?.surveyCount ?? 0}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {surveyResults ? `${surveyResults.cdrSurveyCount} phiếu gắn chuẩn đầu ra` : "Đang tải"}
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between text-sm text-slate-500">
+                  <span>Tổng lượt phản hồi</span>
+                  <Users size={18} className="text-blue-700" />
+                </div>
+                <p className="mt-3 text-3xl font-bold">
+                  {loadingSurveys ? "…" : surveyResults?.totalResponses ?? 0}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">Lượt khảo sát đã ghi nhận</p>
+              </article>
+
+              <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between text-sm text-slate-500">
+                  <span>Mức đạt quy đổi (%)</span>
+                  <BarChart3 size={18} className="text-emerald-700" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-emerald-700">
+                  {loadingSurveys
+                    ? "…"
+                    : surveyResults?.overallPercent === null || !surveyResults
+                      ? "—"
+                      : `${surveyResults.overallPercent}%`}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {surveyResults?.overallAverageLikert != null
+                    ? `TB Likert: ${surveyResults.overallAverageLikert}/5.0 (Ngưỡng: ${surveyResults.thresholdPercent}%)`
+                    : `Ngưỡng đạt: ${surveyResults?.thresholdPercent ?? 75}%`}
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                <label htmlFor="major-select-survey" className="mb-2 block text-sm font-semibold text-slate-700">
+                  Lọc theo Ngành đào tạo
+                </label>
+                <select
+                  id="major-select-survey"
+                  value={selectedMajorId}
+                  onChange={(event) => setSelectedMajorId(event.target.value)}
+                  disabled={loadingMajors || majors.length === 0}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-400 focus:bg-white"
+                >
+                  {majors.map((major) => (
+                    <option key={major.id} value={String(major.id)}>
+                      {major.majorCode} - {major.majorName}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-slate-400">
+                  Công thức quy đổi: (Điểm TB Likert / 5) × 100%
+                </p>
+              </article>
+            </section>
+
+            {!loadingSurveys && (!surveyResults || surveyResults.forms.length === 0) ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+                Chưa có phiếu khảo sát nào gắn với ngành này. Bạn có thể tạo phiếu khảo sát tại mục <strong>Khảo sát</strong> và bật cờ <strong>Chuẩn đầu ra (isCdr)</strong>.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {(surveyResults?.forms || []).map((form) => (
+                  <section
+                    key={form.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 font-mono text-xs font-bold text-blue-800">
+                            {form.code}
+                          </span>
+                          <h2 className="text-base font-bold text-slate-900">{form.title}</h2>
+                          {form.isCdr && (
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                              Khảo sát CĐR
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Năm: {form.year} · Đối tượng/Lớp: {form.classes || "Tất cả"} · {form.responseCount} lượt phản hồi
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <p className="text-xs text-slate-500">Quy đổi đạt</p>
+                          <p className="text-lg font-bold text-slate-900">
+                            {form.convertedPercent !== null ? `${form.convertedPercent}%` : "Chưa có dữ liệu"}
+                          </p>
+                        </div>
+                        {form.achieved === true && (
+                          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                            Đạt (≥ {surveyResults?.thresholdPercent}%)
+                          </span>
+                        )}
+                        {form.achieved === false && (
+                          <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                            Chưa đạt
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-slate-100">
+                      {form.questions.map((q, qIdx) => (
+                        <div key={q.id} className="flex flex-col gap-2 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium text-slate-800">
+                              <span className="mr-1.5 font-semibold text-blue-700">Câu {qIdx + 1}:</span>
+                              {q.questionText}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                              {q.ploCode && (
+                                <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">
+                                  Gắn {q.ploCode}
+                                </span>
+                              )}
+                              <span>{q.responseCount} lượt trả lời</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4 shrink-0">
+                            {q.averageLikert !== null && q.convertedPercent !== null ? (
+                              <>
+                                <div className="w-32">
+                                  <div className="mb-1 flex justify-between text-xs font-semibold">
+                                    <span>{q.averageLikert}/5.0</span>
+                                    <span className="text-blue-700">{q.convertedPercent}%</span>
+                                  </div>
+                                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                    <div
+                                      className={`h-full rounded-full ${q.achieved ? "bg-emerald-600" : "bg-amber-500"}`}
+                                      style={{ width: `${Math.min(100, q.convertedPercent)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                    q.achieved
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-red-100 text-red-800"
+                                  }`}
+                                >
+                                  {q.achieved ? "Đạt" : "Chưa đạt"}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xs italic text-slate-400">
+                                {q.type === "text" ? "Câu hỏi góp ý mở" : "Chưa có dữ liệu thang 1–5"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: NHẬP & XEM ĐIỂM CLO SINH VIÊN */}
+        {activeTab === "clo" && (
+          <>
         <section className="mb-5 grid gap-4 lg:grid-cols-[1fr_1fr_1.8fr]">
           <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between text-sm text-slate-500">
@@ -654,6 +940,8 @@ function ResultsPageContent() {
             Điểm CLO nhập theo thang 0–10. Điểm PLO được tính bằng trung bình có trọng số mức đóng góp trong ma trận CLO–PLO; kết quả đạt khi bằng hoặc cao hơn ngưỡng PLO cấu hình ({results?.attainmentThresholdPercent ?? 75}%). Mỗi lần nhập cùng sinh viên, học phần và CLO sẽ cập nhật điểm đã có.
           </p>
         </aside>
+          </>
+        )}
       </div>
     </main>
   );
