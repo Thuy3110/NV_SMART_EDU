@@ -25,9 +25,16 @@ export class ReportsService {
             const value = answers[String(question.id)];
             if (Array.isArray(value)) value.forEach((item) => { counts[String(item)] = (counts[String(item)] || 0) + 1; });
             else if (value !== undefined && value !== null && String(value) !== '') {
-              counts[String(value)] = (counts[String(value)] || 0) + 1;
-              const number = Number(value);
-              if (Number.isFinite(number)) { numericTotal += number; numericCount += 1; }
+              const strVal = String(value).trim();
+              counts[strVal] = (counts[strVal] || 0) + 1;
+              const directNum = Number(strVal);
+              const prefixMatch = strVal.match(/^([1-5])(?:\s*[-–.:]|\s|$)/);
+              const num = Number.isFinite(directNum)
+                ? directNum
+                : prefixMatch
+                  ? Number(prefixMatch[1])
+                  : NaN;
+              if (Number.isFinite(num)) { numericTotal += num; numericCount += 1; }
             }
           } catch { /* Bỏ qua phản hồi JSON cũ không hợp lệ. */ }
         }

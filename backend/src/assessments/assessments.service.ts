@@ -481,4 +481,161 @@ export class AssessmentsService {
       rows,
     };
   }
+
+  async getIndirectSurveyResults(majorId?: number) {
+    const [major, forms, setting] = await Promise.all([
+      majorId && Number.isInteger(majorId) && majorId > 0
+        ? this.prisma.major.findUnique({
+            where: { id: majorId },
+            select: { id: true, code: true, name: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.surveyForm.findMany({
+        orderBy: [{ isCdr: 'desc' }, { year: 'desc' }, { id: 'desc' }],
+        include: {
+          questions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+          responses: { orderBy: { submittedAt: 'desc' } },
+        },
+      }),
+      this.prisma.analysisSetting.upsert({
+        where: { id: 1 },
+        create: { id: 1 },
+        update: {},
+        select: { ploThreshold: true },
+      }),
+    ]);
+
+    const thresholdPercent =
+      setting.ploThreshold > 0 && setting.ploThreshold <= 100
+        ? Number(setting.ploThreshold.toFixed(2))
+        : 75;
+
+    const majorCodeUpper = major?.code?.trim().toUpperCase() || '';
+    const majorNameClean = (major?.name || '')
+      .replace(/^ngành\s+/i, '')
+      .trim()
+      .toUpperCase();
+
+    const extractLikertScore = (raw: unknown): number | null => {
+      if (raw === undefined || raw === null) return null;
+      const str = String(raw).trim();
+      if (!str) return null;
+      const directNum = Number(str);
+      if (Number.isFinite(directNum) && directNum >= 1 && directNum <= 5) {
+        return directNum;
+      }
+      const prefixMatch = str.match(/^([1-5])(?:\s*[-–.:]|\s|$)/);
+      if (prefixMatch) {
+        return Number(prefixMatch[1]);
+      }
+      return null;
+    };
+
+    const mappedForms = forms.map((form) => {
+      const classesUpper = (form.classes || '').toUpperCase();
+      const codeUpper = (form.code || '').toUpperCase();
+      const titleUpper = (form.title || '').toUpperCase();
+      const matchesMajor = majorCodeUpper
+        ? classesUpper.includes(majorCodeUpper) ||
+          codeUpper.includes(majorCodeUpper) ||
+          titleUpper.includes(majorCodeUpper) ||
+          (majorNameClean.length >= 3 &&
+            (titleUpper.includes(majorNameClean) || classesUpper.includes(majorNameClean)))
+        : true;
+
+      let formLikertSum = 0;
+      let formLikertCount = 0;
+
+      const questions = form.questions.map((q) => {
+        let sum = 0;
+        let count = 0;
+        for (const resp of form.responses) {
+          try {
+            const answers = JSON.parse(resp.answers) as Record<string, unknown>;
+            const raw = answers[String(q.id)];
+            const num = extractLikertScore(raw);
+            if (num !== null) {
+              sum += num;
+              count += 1;
+            }
+          } catch {
+            // Bỏ qua phản hồi JSON lỗi
+          }
+        }
+        formLikertSum += sum;
+        formLikertCount += count;
+
+        const averageLikert = count > 0 ? Number((sum / count).toFixed(2)) : null;
+        const convertedPercent =
+          averageLikert !== null ? Number(((averageLikert / 5) * 100).toFixed(2)) : null;
+        const ploMatch = q.questionText.match(/PLO\s*(\d+)/i);
+
+        return {
+          id: q.id,
+          questionText: q.questionText,
+          type: q.type,
+          ploCode: ploMatch ? `PLO${ploMatch[1]}` : null,
+          responseCount: count,
+          averageLikert,
+          convertedPercent,
+          achieved:
+            convertedPercent !== null ? convertedPercent >= thresholdPercent : null,
+        };
+      });
+
+      const averageLikert =
+        formLikertCount > 0 ? Number((formLikertSum / formLikertCount).toFixed(2)) : null;
+      const convertedPercent =
+        averageLikert !== null ? Number(((averageLikert / 5) * 100).toFixed(2)) : null;
+
+      return {
+        id: form.id,
+        code: form.code,
+        title: form.title,
+        year: form.year,
+        classes: form.classes,
+        isCdr: form.isCdr,
+        enabled: form.enabled,
+        matchesMajor,
+        responseCount: form.responses.length,
+        questionCount: form.questions.length,
+        averageLikert,
+        convertedPercent,
+        achieved:
+          convertedPercent !== null ? convertedPercent >= thresholdPercent : null,
+        questions,
+      };
+    });
+
+    const relevantForms = majorCodeUpper
+      ? mappedForms.filter((f) => f.matchesMajor)
+      : mappedForms;
+
+    const formsWithScores = relevantForms.filter((f) => f.convertedPercent !== null);
+    const overallAverageLikert =
+      formsWithScores.length > 0
+        ? Number(
+            (
+              formsWithScores.reduce((s, f) => s + (f.averageLikert ?? 0), 0) /
+              formsWithScores.length
+            ).toFixed(2),
+          )
+        : null;
+    const overallPercent =
+      overallAverageLikert !== null
+        ? Number(((overallAverageLikert / 5) * 100).toFixed(2))
+        : null;
+
+    return {
+      major,
+      thresholdPercent,
+      surveyCount: relevantForms.length,
+      cdrSurveyCount: relevantForms.filter((f) => f.isCdr).length,
+      totalResponses: relevantForms.reduce((s, f) => s + f.responseCount, 0),
+      overallAverageLikert,
+      overallPercent,
+      achieved: overallPercent !== null ? overallPercent >= thresholdPercent : null,
+      forms: relevantForms,
+    };
+  }
 }
