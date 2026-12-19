@@ -39,6 +39,14 @@ type QuestionSummary = {
   counts: Record<string, number>;
 };
 
+type RespondentItem = {
+  id: number;
+  fullName: string;
+  className: string;
+  studentCode?: string;
+  submittedAt: string;
+};
+
 type FormReport = {
   id: number;
   code: string;
@@ -49,6 +57,7 @@ type FormReport = {
   responseCount: number;
   lastSubmittedAt?: string | null;
   questions?: QuestionSummary[];
+  respondents?: RespondentItem[];
 };
 
 type Report = {
@@ -494,6 +503,27 @@ export default function SurveysReportsPage() {
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 max-h-[600px]">
+                  {selectedForm && selectedForm.respondents && selectedForm.respondents.length > 0 && (
+                    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-3.5 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-blue-900">
+                        Người đã tham gia khảo sát ({selectedForm.respondents.length})
+                      </p>
+                      <div className="max-h-36 overflow-y-auto divide-y divide-blue-100/70">
+                        {selectedForm.respondents.map((r) => (
+                          <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                            <span className="font-medium text-slate-800">
+                              {r.fullName}
+                              {r.studentCode ? ` (${r.studentCode})` : ""}
+                            </span>
+                            <span className="rounded bg-white px-2 py-0.5 font-semibold text-blue-800 border border-blue-200">
+                              {r.className}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {!selectedForm ? (
                     <p className="py-10 text-center text-sm text-slate-400">
                       Chọn một phiếu khảo sát ở bảng bên trái để xem thống kê chi tiết.
