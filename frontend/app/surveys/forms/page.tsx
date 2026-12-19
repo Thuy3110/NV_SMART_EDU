@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  HelpCircle,
   Link2,
   LoaderCircle,
   Pencil,
@@ -26,6 +27,7 @@ import surveysService, {
   SurveyForm,
   SurveyFormInput,
   SurveyLevel,
+  SurveyQuestion,
 } from "@/services/surveys.service";
 
 /* =========================================================
@@ -155,6 +157,10 @@ export default function SurveysManagementPage() {
 
   const [isCreating, setIsCreating] = useState(false);
 
+  const [questions, setQuestions] = useState<SurveyQuestion[]>([]);
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [savingQuestions, setSavingQuestions] = useState(false);
+
   /* -------------------------
      LOAD DATA FROM BACKEND
   ------------------------- */
@@ -222,7 +228,106 @@ export default function SurveysManagementPage() {
       menu: selectedSurvey.menu,
       classes: normalizeText(selectedSurvey.classes),
     });
+
+    let active = true;
+    setLoadingQuestions(true);
+    const targetId = selectedSurvey.sourceId ?? selectedSurvey.id;
+    const loader =
+      selectedSurvey.source === "dashboard"
+        ? surveysService.getDashboardQuestions(targetId)
+        : surveysService.getQuestions(targetId);
+
+    loader
+      .then((list) => {
+        if (active) setQuestions(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setQuestions([]);
+      })
+      .finally(() => {
+        if (active) setLoadingQuestions(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [selectedSurvey, isCreating]);
+
+  function addLikertQuestion() {
+    setQuestions((prev) => [
+      ...prev,
+      {
+        questionText: `Mức độ đạt chuẩn đầu ra PLO${prev.length + 1} của chương trình đào tạo?`,
+        type: "single",
+        required: true,
+        options: ["1 - Kém", "2 - Trung bình", "3 - Khá", "4 - Tốt", "5 - Rất tốt"],
+        groupNo: 1,
+        groupTitle: "Đánh giá chuẩn đầu ra (PLO)",
+        sortOrder: prev.length + 1,
+      },
+    ]);
+  }
+
+  function addBlankQuestion() {
+    setQuestions((prev) => [
+      ...prev,
+      {
+        questionText: "",
+        type: "text",
+        required: false,
+        options: [],
+        groupNo: 2,
+        groupTitle: "Góp ý",
+        sortOrder: prev.length + 1,
+      },
+    ]);
+  }
+
+  function updateQuestion(index: number, patch: Partial<SurveyQuestion>) {
+    setQuestions((prev) =>
+      prev.map((q, i) => (i === index ? { ...q, ...patch } : q)),
+    );
+  }
+
+  function removeQuestion(index: number) {
+    setQuestions((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function handleSaveQuestions() {
+    if (!selectedSurvey) return;
+    const validQuestions = questions
+      .filter((q) => q.questionText.trim().length > 0)
+      .map((q, idx) => ({
+        ...q,
+        questionText: q.questionText.trim(),
+        sortOrder: idx + 1,
+      }));
+
+    if (validQuestions.length === 0) {
+      setError("Vui lòng nhập ít nhất 1 câu hỏi có nội dung trước khi lưu.");
+      return;
+    }
+
+    setSavingQuestions(true);
+    setError("");
+    setSuccess("");
+    try {
+      const targetId = selectedSurvey.sourceId ?? selectedSurvey.id;
+      const saved =
+        selectedSurvey.source === "dashboard"
+          ? await surveysService.saveDashboardQuestions(targetId, validQuestions)
+          : await surveysService.saveQuestions(targetId, validQuestions);
+      setQuestions(saved);
+      setSuccess(`Đã lưu ${saved.length} câu hỏi cho phiếu ${selectedSurvey.code}.`);
+      await loadSurveys();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Không thể lưu danh sách câu hỏi.",
+      );
+    } finally {
+      setSavingQuestions(false);
+    }
+  }
 
   /* -------------------------
      SEARCH & PAGINATION
@@ -761,6 +866,22 @@ export default function SurveysManagementPage() {
 
                               <button
                                 type="button"
+                                title="Quản lý câu hỏi khảo sát"
+                                onClick={() => {
+                                  handleSelect(survey);
+                                  setTimeout(() => {
+                                    document
+                                      .getElementById("survey-questions-section")
+                                      ?.scrollIntoView({ behavior: "smooth" });
+                                  }, 120);
+                                }}
+                                className="rounded-lg p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"
+                              >
+                                <HelpCircle size={16} />
+                              </button>
+
+                              <button
+                                type="button"
                                 title="Chỉnh sửa khảo sát"
                                 onClick={() => handleSelect(survey)}
                                 className="rounded-lg p-2 text-slate-500 hover:bg-blue-100 hover:text-blue-700"
@@ -1161,6 +1282,144 @@ export default function SurveysManagementPage() {
                           : "Lưu thay đổi"}
                     </button>
                   </div>
+
+                  {/* MỤC QUẢN LÝ CÂU HỎI KHẢO SÁT */}
+                  {!isCreating && selectedSurvey && (
+                    <section
+                      id="survey-questions-section"
+                      className="mt-6 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/30 p-5"
+                    >
+                      <div className="flex flex-col gap-3 border-b border-emerald-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-950">
+                            <HelpCircle size={16} className="text-emerald-700" />
+                            Câu hỏi khảo sát ({questions.length} câu)
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            Thêm câu hỏi thang Likert 1–5 (ghi kèm <code>(PLO1)</code>, <code>(PLO2)</code>...) để hệ thống tự quy đổi sang % bên Đánh giá gián tiếp.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={addLikertQuestion}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                          >
+                            <Plus size={14} />
+                            + Câu hỏi Likert 1–5 (PLO)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={addBlankQuestion}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            <Plus size={14} />
+                            + Câu góp ý (Tự luận)
+                          </button>
+                        </div>
+                      </div>
+
+                      {loadingQuestions ? (
+                        <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
+                          <LoaderCircle size={15} className="animate-spin" />
+                          Đang tải danh sách câu hỏi...
+                        </div>
+                      ) : questions.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-emerald-200 bg-white p-4 text-center text-xs text-slate-500">
+                          Phiếu này chưa có câu hỏi nào. Bấm <strong>[+ Câu hỏi Likert 1–5 (PLO)]</strong> ở trên để tạo nhanh.
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {questions.map((q, idx) => (
+                            <div
+                              key={q.id ?? `new-q-${idx}`}
+                              className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-emerald-800">
+                                  Câu {idx + 1}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <select
+                                    value={q.type}
+                                    onChange={(e) => {
+                                      const nextType = e.target.value as SurveyQuestion["type"];
+                                      updateQuestion(idx, {
+                                        type: nextType,
+                                        options:
+                                          nextType === "single" && q.options.length === 0
+                                            ? ["1 - Kém", "2 - Trung bình", "3 - Khá", "4 - Tốt", "5 - Rất tốt"]
+                                            : nextType === "text"
+                                              ? []
+                                              : q.options,
+                                      });
+                                    }}
+                                    className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-700"
+                                  >
+                                    <option value="single">Một lựa chọn (Likert 1–5)</option>
+                                    <option value="multiple">Nhiều lựa chọn</option>
+                                    <option value="rating">Đánh giá sao</option>
+                                    <option value="text">Tự luận / Góp ý</option>
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeQuestion(idx)}
+                                    className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                    title="Xóa câu hỏi này"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={q.questionText}
+                                onChange={(e) =>
+                                  updateQuestion(idx, { questionText: e.target.value })
+                                }
+                                placeholder="Nhập nội dung câu hỏi (ví dụ: Mức độ đạt PLO1...)"
+                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                              />
+
+                              {q.type !== "text" && (
+                                <input
+                                  type="text"
+                                  value={q.options.join(", ")}
+                                  onChange={(e) =>
+                                    updateQuestion(idx, {
+                                      options: e.target.value
+                                        .split(",")
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    })
+                                  }
+                                  placeholder="Các lựa chọn cách nhau bởi dấu phẩy (vd: 1 - Kém, 2 - Trung bình, 3 - Khá, 4 - Tốt, 5 - Rất tốt)"
+                                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 outline-none focus:border-emerald-500 focus:bg-white"
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveQuestions()}
+                          disabled={savingQuestions}
+                          className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                          {savingQuestions ? (
+                            <LoaderCircle size={14} className="animate-spin" />
+                          ) : (
+                            <Check size={14} />
+                          )}
+                          {savingQuestions ? "Đang lưu câu hỏi..." : "Lưu danh sách câu hỏi"}
+                        </button>
+                      </div>
+                    </section>
+                  )}
                 </div>
               )}
             </div>

@@ -77,6 +77,19 @@ export class SurveysController {
     return this.surveysService.create(dto);
   }
 
+  @Get('take/:slug')
+  findPublicSurvey(@Param('slug') slug: string) {
+    return this.surveysService.findPublicSurvey(slug);
+  }
+
+  @Post('take/:slug/responses')
+  submitPublicSurvey(
+    @Param('slug') slug: string,
+    @Body('answers') answers: Record<string, unknown>,
+  ) {
+    return this.surveysService.submitPublicSurvey(slug, answers);
+  }
+
   @Get(':id/questions')
   findQuestions(@Param('id', ParseIntPipe) id: number) {
     return this.surveysService.findQuestions(id);

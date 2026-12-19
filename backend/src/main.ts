@@ -18,9 +18,10 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(3001);
+  const port = Number(process.env.PORT) || 3001;
+  await app.listen(port, '0.0.0.0');
 
-  console.log('Backend đang chạy tại: http://localhost:3001');
+  console.log(`Backend đang chạy tại cổng: ${port}`);
 }
 
 bootstrap();

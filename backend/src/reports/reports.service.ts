@@ -40,7 +40,30 @@ export class ReportsService {
         }
         return { id: question.id, questionText: question.questionText, type: question.type, responseCount: Object.values(counts).reduce((sum, count) => sum + count, 0), average: numericCount ? Number((numericTotal / numericCount).toFixed(2)) : null, counts };
       });
-      return { id: form.id, code: form.code, year: form.year, title: form.title, enabled: form.enabled, questionCount: form.questions.length, responseCount: form.responses.length, lastSubmittedAt: form.responses[0]?.submittedAt ?? null, questions: questionSummaries };
+
+      const respondents = form.responses.map((response) => {
+        try {
+          const parsed = JSON.parse(response.answers) as Record<string, any>;
+          const info = parsed?._respondent;
+          return {
+            id: response.id,
+            fullName: info?.fullName ? String(info.fullName) : 'Ẩn danh',
+            className: info?.className ? String(info.className) : '—',
+            studentCode: info?.studentCode ? String(info.studentCode) : '',
+            submittedAt: response.submittedAt,
+          };
+        } catch {
+          return {
+            id: response.id,
+            fullName: 'Ẩn danh',
+            className: '—',
+            studentCode: '',
+            submittedAt: response.submittedAt,
+          };
+        }
+      });
+
+      return { id: form.id, code: form.code, year: form.year, title: form.title, enabled: form.enabled, questionCount: form.questions.length, responseCount: form.responses.length, lastSubmittedAt: form.responses[0]?.submittedAt ?? null, questions: questionSummaries, respondents };
     });
     return {
       totalForms: reports.length,

@@ -360,4 +360,90 @@ export class SurveysService {
 
     return this.prisma.surveyForm.delete({ where: { id } });
   }
+
+  private async resolveSurveyBySlug(slug: string) {
+    const clean = decodeURIComponent(slug || '').trim();
+    const numericId = Number(clean);
+    if (Number.isInteger(numericId) && numericId > 0) {
+      const byId = await this.prisma.surveyForm.findUnique({
+        where: { id: numericId },
+        include: { questions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+      });
+      if (byId) return byId;
+    }
+
+    const allForms = await this.prisma.surveyForm.findMany({
+      include: { questions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+      orderBy: { id: 'desc' },
+    });
+
+    const lower = clean.toLowerCase();
+    const found = allForms.find((f) => {
+      const linkTail = (f.link || '').replace(/\/+$/, '').split('/').pop()?.toLowerCase() || '';
+      const codeLower = (f.code || '').toLowerCase();
+      const classesLower = (f.classes || '').toLowerCase();
+      return (
+        linkTail === lower ||
+        codeLower === lower ||
+        classesLower === lower
+      );
+    });
+
+    if (!found) {
+      throw new NotFoundException(`Không tìm thấy phiếu khảo sát "${clean}".`);
+    }
+    return found;
+  }
+
+  async findPublicSurvey(slug: string) {
+    const form = await this.resolveSurveyBySlug(slug);
+    return {
+      id: form.id,
+      code: form.code,
+      title: form.title,
+      description: form.description,
+      year: form.year,
+      classes: form.classes,
+      isCdr: form.isCdr,
+      enabled: form.enabled,
+      questions: form.questions.map((q) => ({
+        id: q.id,
+        questionText: q.questionText,
+        type: q.type,
+        required: q.required,
+        options: (() => {
+          try {
+            const parsed = JSON.parse(q.options);
+            return Array.isArray(parsed) ? parsed.map(String) : [];
+          } catch {
+            return [];
+          }
+        })(),
+        groupNo: q.groupNo,
+        groupTitle: q.groupTitle,
+        sortOrder: q.sortOrder,
+      })),
+    };
+  }
+
+  async submitPublicSurvey(slug: string, answers: Record<string, unknown>) {
+    const form = await this.resolveSurveyBySlug(slug);
+    if (!form.enabled) {
+      throw new ConflictException('Phiếu khảo sát này hiện đang tạm đóng.');
+    }
+
+    const created = await this.prisma.surveyResponse.create({
+      data: {
+        surveyFormId: form.id,
+        answers: JSON.stringify(answers || {}),
+      },
+    });
+
+    return {
+      id: created.id,
+      surveyFormId: form.id,
+      submittedAt: created.submittedAt,
+      message: 'Đã ghi nhận phản hồi khảo sát thành công.',
+    };
+  }
 }

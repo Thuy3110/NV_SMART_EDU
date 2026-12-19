@@ -568,7 +568,7 @@ export class AssessmentsService {
         const averageLikert = count > 0 ? Number((sum / count).toFixed(2)) : null;
         const convertedPercent =
           averageLikert !== null ? Number(((averageLikert / 5) * 100).toFixed(2)) : null;
-        const ploMatch = q.questionText.match(/PLO\s*(\d+)/i);
+        const ploMatch = q.questionText.match(/PLO\s*(\d+(?:\.\d+)?)/i);
 
         return {
           id: q.id,
