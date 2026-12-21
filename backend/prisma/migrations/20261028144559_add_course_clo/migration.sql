@@ -1,8 +1,8 @@
 -- AlterTable
-ALTER TABLE `dashboardsurveyform` MODIFY `description` TEXT NOT NULL;
+ALTER TABLE `Dashboardsurveyform` MODIFY `description` TEXT NOT NULL;
 
 -- AlterTable
-ALTER TABLE `surveyform` MODIFY `link` TEXT NOT NULL,
+ALTER TABLE `Surveyform` MODIFY `link` TEXT NOT NULL,
     MODIFY `legacyLink` TEXT NOT NULL,
     MODIFY `classes` TEXT NOT NULL,
     MODIFY `description` TEXT NOT NULL;
