@@ -1,5 +1,5 @@
 -- AlterTable
-ALTER TABLE `major` ADD COLUMN `programId` INTEGER NULL;
+ALTER TABLE `Major` ADD COLUMN `programId` INTEGER NULL;
 
 -- CreateTable
 CREATE TABLE `Program` (
