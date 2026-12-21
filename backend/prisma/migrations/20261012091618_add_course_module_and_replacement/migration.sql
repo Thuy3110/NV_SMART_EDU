@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE `course` ADD COLUMN `moduleCode` VARCHAR(191) NULL;
+ALTER TABLE `Course` ADD COLUMN `moduleCode` VARCHAR(191) NULL;
