@@ -36,7 +36,7 @@ export default function MatrixPage() {
 
   // 1. Gọi API lấy danh sách Ma trận/Ngành đào tạo
   useEffect(() => {
-    fetch("${API}/majors")
+    fetch(`${API}/majors`)
       .then((res) => res.json())
       .then((data: Major[]) => {
         setMajors(data);
