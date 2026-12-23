@@ -56,7 +56,9 @@ type Major = {
 function SyncPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-
+    const API = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+    ).replace(/\/$/, "");
     const majorId = searchParams.get("id");
     const cohort = searchParams.get("cohort") || "";
 
@@ -87,7 +89,7 @@ function SyncPageContent() {
                 setError("");
 
                 const response = await fetch(
-                    `http://localhost:3001/majors/${majorId}`,
+                    `${API}majors/${majorId}`,
                     {
                         cache: "no-store",
                     }
@@ -247,7 +249,7 @@ function SyncPageContent() {
             setError("");
 
             const response = await fetch(
-                `http://localhost:3001/majors/${majorId}/sync`,
+                `${API}majors/${majorId}/sync`,
                 {
                     method: "POST",
                     headers: {
@@ -270,7 +272,7 @@ function SyncPageContent() {
              * Lấy lại dữ liệu mới nhất từ MySQL
              */
             const refreshResponse = await fetch(
-                `http://localhost:3001/majors/${majorId}`,
+                `${API}majors/${majorId}`,
                 {
                     cache: "no-store",
                 }

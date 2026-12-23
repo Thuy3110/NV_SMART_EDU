@@ -6,7 +6,9 @@ import AnalysisPanel from "../components/AnalysisPanel";
 import IndirectAssessmentConfigModal from "../components/IndirectAssessmentConfigModal";
 import { AnalysisConfig, Major } from "./types";
 import { SlidersHorizontal, Download } from "lucide-react";
-
+const API = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+).replace(/\/$/, "");
 // Helper to generate dynamic cohorts based on the current calendar year (from current year down to 2022)
 const generateCohorts = () => {
   const currentYear = new Date().getFullYear();
@@ -34,7 +36,7 @@ export default function MatrixPage() {
 
   // 1. Gọi API lấy danh sách Ma trận/Ngành đào tạo
   useEffect(() => {
-    fetch("http://localhost:3001/majors")
+    fetch("${API}/majors")
       .then((res) => res.json())
       .then((data: Major[]) => {
         setMajors(data);
@@ -59,7 +61,7 @@ export default function MatrixPage() {
     if (selectedMajorId === null) return;
 
     const controller = new AbortController();
-    fetch(`http://localhost:3001/majors/${selectedMajorId}`, {
+    fetch(`${API}/majors/${selectedMajorId}`, {
       signal: controller.signal,
     })
       .then((res) => res.json())
@@ -94,7 +96,7 @@ export default function MatrixPage() {
       throw new Error("Chưa chọn ngành cần cấu hình.");
     }
 
-    const response = await fetch(`http://localhost:3001/majors/${selectedMajorId}`, {
+    const response = await fetch(`${API}/majors/${selectedMajorId}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -151,7 +153,7 @@ export default function MatrixPage() {
         </div>
 
         <div className="relative inline-block">
-          <select 
+          <select
             value={selectedCohort}
             onChange={(e) => setSelectedCohort(e.target.value)}
             className="w-[240px] h-[38px] bg-white border border-slate-200 rounded-full pl-5 pr-10 text-[12px] font-medium text-slate-700 shadow-sm appearance-none outline-none focus:border-blue-400 cursor-pointer"
@@ -193,20 +195,20 @@ export default function MatrixPage() {
       {configModalOpen &&
         config &&
         configMajorId === selectedMajorId && (
-        <IndirectAssessmentConfigModal
-          key={selectedMajorId}
-          isOpen
-          onClose={() => setConfigModalOpen(false)}
-          config={config}
-          cohort={selectedCohort}
-          majorCode={
-            filteredMajors.find((m) => m.id === selectedMajorId)?.majorCode ||
-            ""
-          }
-          overlayClassName="fixed inset-y-0 left-[270px] right-0"
-          onSave={handleSaveConfig}
-        />
-      )}
+          <IndirectAssessmentConfigModal
+            key={selectedMajorId}
+            isOpen
+            onClose={() => setConfigModalOpen(false)}
+            config={config}
+            cohort={selectedCohort}
+            majorCode={
+              filteredMajors.find((m) => m.id === selectedMajorId)?.majorCode ||
+              ""
+            }
+            overlayClassName="fixed inset-y-0 left-[270px] right-0"
+            onSave={handleSaveConfig}
+          />
+        )}
     </div>
   );
 }

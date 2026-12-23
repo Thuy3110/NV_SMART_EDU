@@ -7,6 +7,9 @@ import { AnalysisConfig, Major } from "./types";
 import * as XLSX from "xlsx";
 import { SlidersHorizontal, Download, X, Save, Settings, BookOpen, Info, ShieldCheck, Grid3X3, Pencil, List, GraduationCap, BarChart2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+const API = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+).replace(/\/$/, "");
 // Helper to generate dynamic cohorts based on the current calendar year (from current year down to 2022)
 const generateCohorts = () => {
   const currentYear = new Date().getFullYear();
@@ -129,7 +132,7 @@ function MatrixPageContent() {
   useEffect(() => {
     setLoading(true);
     // Thay đổi URL thành endpoint API thực tế của bạn
-    fetch("http://localhost:3001/majors")
+    fetch(`${API}/majors`)
       .then((res) => res.json())
       .then((data: Major[]) => {
         setMajors(data);
@@ -163,7 +166,7 @@ function MatrixPageContent() {
     }
 
     // Thay đổi URL thành endpoint API thực tế của bạn
-    fetch(`http://localhost:3001/majors/${selectedMajor}`)
+    fetch(`${API}/majors/${selectedMajor}`)
       .then((res) => res.json())
       .then((data) => {
         // Ánh xạ dữ liệu từ API vào state config
@@ -181,7 +184,7 @@ function MatrixPageContent() {
 
   // Callback mở Modal Ma trận PLO-CLO
   const handleViewMatrix = (major: Major) => {
-    fetch(`http://localhost:3001/majors/${major.id}`)
+    fetch(`${API}/majors/${major.id}`)
       .then((res) => res.json())
       .then((data) => {
         setModalMajor(data);
@@ -194,7 +197,7 @@ function MatrixPageContent() {
 
   // Callback mở Modal Chỉnh sửa cấu hình
   const handleEditConfig = (major: Major) => {
-    fetch(`http://localhost:3001/majors/${major.id}`)
+    fetch(`${API}/majors/${major.id}`)
       .then((res) => res.json())
       .then((data) => {
         setModalMajor(data);
@@ -211,7 +214,7 @@ function MatrixPageContent() {
 
   // Callback mở Modal Danh sách học phần
   const handleViewCourses = (major: Major) => {
-    fetch(`http://localhost:3001/majors/${major.id}`)
+    fetch(`${API}/majors/${major.id}`)
       .then((res) => res.json())
       .then((data) => {
         setModalMajor(data);
@@ -223,7 +226,7 @@ function MatrixPageContent() {
   };
 
   // Callback mở Modal Danh sách Chuẩn đầu ra PLO
-  
+
   const getEffectivePlos = () => {
     if (modalMajor?.plos && modalMajor.plos.length > 0) return modalMajor.plos;
     return DEFAULT_PLOS;
@@ -245,7 +248,7 @@ function MatrixPageContent() {
   };
 
   const handleViewPlos = (major: Major) => {
-    fetch(`http://localhost:3001/majors/${major.id}`)
+    fetch(`${API}/majors/${major.id}`)
       .then((res) => res.json())
       .then((data) => {
         setModalMajor(data);
@@ -265,7 +268,7 @@ function MatrixPageContent() {
     if (modalMajor.matrixData) {
       try {
         parsedMatrix = typeof modalMajor.matrixData === "string" ? JSON.parse(modalMajor.matrixData) : modalMajor.matrixData;
-      } catch (e) {}
+      } catch (e) { }
     }
     const rows = clos.map((clo: any) => {
       const matchCourseCode = clo.code.split("-")[0];
@@ -294,10 +297,10 @@ function MatrixPageContent() {
   };
 
   // Callback xuất danh sách PLO ra Excel
-  
+
   // Callback mở Modal AUN-QA Blueprint (Kiểm tra phân bổ phương thức & trọng số điểm 100%)
   const handleViewBlueprint = (major: Major) => {
-    fetch(`http://localhost:3001/majors/${major.id}`)
+    fetch(`${API}/majors/${major.id}`)
       .then((res) => res.json())
       .then((data) => {
         setModalMajor(data);
@@ -331,7 +334,7 @@ function MatrixPageContent() {
     }));
   };
 
-    const handleExportBlueprint = () => {
+  const handleExportBlueprint = () => {
     if (!modalMajor) return;
     const courses = getEffectiveCourses();
     const rows = courses.map((c: any, idx: number) => {
@@ -358,7 +361,7 @@ function MatrixPageContent() {
     XLSX.writeFile(workbook, `AUN_QA_Blueprint_${modalMajor.majorCode || "Nganh"}.xlsx`);
   };
 
-    const handleExportPlos = () => {
+  const handleExportPlos = () => {
     if (!modalMajor) return;
     const plos = getEffectivePlos();
     const rows = plos.map((plo: any, idx: number) => ({
@@ -384,7 +387,7 @@ function MatrixPageContent() {
       enableContribution: editEnableContribution,
       enableSelfAssessment: editEnableSelfAssessment
     };
-    fetch(`http://localhost:3001/majors/${modalMajor.id}`, {
+    fetch(`${API}/majors/${modalMajor.id}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json"
@@ -396,7 +399,7 @@ function MatrixPageContent() {
         alert("Lưu thông số cấu hình thành công!");
         setActiveModal(null);
         // Refresh danh sách ngành
-        fetch("http://localhost:3001/majors")
+        fetch(`${API}/majors`)
           .then((res) => res.json())
           .then((data) => setMajors(data));
       })
@@ -414,7 +417,7 @@ function MatrixPageContent() {
   }) => {
     if (!selectedMajor) return;
 
-    fetch(`http://localhost:3001/majors/${selectedMajor}`, {
+    fetch(`${API}/majors/${selectedMajor}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -613,11 +616,10 @@ function MatrixPageContent() {
                                 {plo.description || "Chưa có bản mô tả chi tiết."}
                               </td>
                               <td className="p-3 text-center align-middle">
-                                <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                                  isMastery
-                                    ? "bg-orange-50 text-orange-700 border-orange-200"
-                                    : "bg-blue-50 text-blue-700 border-blue-200"
-                                }`}>
+                                <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold border ${isMastery
+                                  ? "bg-orange-50 text-orange-700 border-orange-200"
+                                  : "bg-blue-50 text-blue-700 border-blue-200"
+                                  }`}>
                                   {plo.level || "R (Reinforce)"}
                                 </span>
                               </td>
@@ -721,9 +723,8 @@ function MatrixPageContent() {
                                 />
                               </td>
                               <td className="p-3 text-center align-middle">
-                                <span className={`inline-block px-2.5 py-1 rounded-lg text-[12px] font-bold ${
-                                  isInvalid ? "bg-red-100 text-red-700 border border-red-200" : "bg-emerald-100 text-emerald-800"
-                                }`}>
+                                <span className={`inline-block px-2.5 py-1 rounded-lg text-[12px] font-bold ${isInvalid ? "bg-red-100 text-red-700 border border-red-200" : "bg-emerald-100 text-emerald-800"
+                                  }`}>
                                   {total}%
                                 </span>
                               </td>
@@ -778,7 +779,7 @@ function MatrixPageContent() {
                                   const parsed = typeof modalMajor.matrixData === "string" ? JSON.parse(modalMajor.matrixData) : modalMajor.matrixData;
                                   const matchCourseCode = clo.code.split("-")[0];
                                   levelNum = parsed[`${matchCourseCode}-${plo.code}`] ?? parsed[`${clo.code}-${plo.code}`] ?? null;
-                                } catch (e) {}
+                                } catch (e) { }
                               }
                               if (!levelNum && plo.matrices) {
                                 const m = plo.matrices.find((mat: any) => mat.cloId === clo.id);
@@ -789,34 +790,34 @@ function MatrixPageContent() {
                                 levelNum = DEFAULT_MATRIX_DATA[`${matchCourseCode}-${plo.code}`] ?? DEFAULT_MATRIX_DATA[`${clo.code}-${plo.code}`] ?? null;
                               }
                               const val = levelNum === 1 ? "I" : levelNum === 2 ? "R" : levelNum === 3 ? "M" : null;
-                                if (!val) {
-                                  return (
-                                    <td key={plo.id} className="p-3 text-center align-middle text-slate-300 text-[12px]">
-                                      -
-                                    </td>
-                                  );
-                                }
-
-                                let badgeStyle = "bg-blue-50 text-blue-600 border-blue-100";
-                                let label = "Introduce (I) - Giới thiệu";
-                                if (val === "R") {
-                                  badgeStyle = "bg-emerald-50 text-emerald-600 border-emerald-100";
-                                  label = "Reinforce (R) - Phát triển";
-                                } else if (val === "M") {
-                                  badgeStyle = "bg-orange-50 text-orange-600 border-orange-100";
-                                  label = "Mastery (M) - Thành thạo";
-                                }
-
+                              if (!val) {
                                 return (
-                                  <td key={plo.id} className="p-3 text-center align-middle">
-                                    <span className={`inline-flex items-center justify-center w-8 h-8 rounded-lg text-[12px] font-bold border ${badgeStyle}`} title={label}>
-                                      {val}
-                                    </span>
+                                  <td key={plo.id} className="p-3 text-center align-middle text-slate-300 text-[12px]">
+                                    -
                                   </td>
                                 );
-                              })}
-                            </tr>
-                          ))
+                              }
+
+                              let badgeStyle = "bg-blue-50 text-blue-600 border-blue-100";
+                              let label = "Introduce (I) - Giới thiệu";
+                              if (val === "R") {
+                                badgeStyle = "bg-emerald-50 text-emerald-600 border-emerald-100";
+                                label = "Reinforce (R) - Phát triển";
+                              } else if (val === "M") {
+                                badgeStyle = "bg-orange-50 text-orange-600 border-orange-100";
+                                label = "Mastery (M) - Thành thạo";
+                              }
+
+                              return (
+                                <td key={plo.id} className="p-3 text-center align-middle">
+                                  <span className={`inline-flex items-center justify-center w-8 h-8 rounded-lg text-[12px] font-bold border ${badgeStyle}`} title={label}>
+                                    {val}
+                                  </span>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))
                         }
                       </tbody>
                     </table>

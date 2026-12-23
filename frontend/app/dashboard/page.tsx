@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 
 import AdminLayout from "@/components/layout/AdminLayout";
+const API = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+).replace(/\/$/, "");
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -48,7 +51,7 @@ export default function DashboardPage() {
         const token = localStorage.getItem("accessToken");
 
         const response = await fetch(
-          "http://localhost:3001/statistics/indirect-dashboard",
+          `${API}/statistics/indirect-dashboard`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
