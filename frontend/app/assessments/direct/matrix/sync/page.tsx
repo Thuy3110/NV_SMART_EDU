@@ -89,7 +89,7 @@ function SyncPageContent() {
                 setError("");
 
                 const response = await fetch(
-                    `${API}majors/${majorId}`,
+                    `${API}/majors/${majorId}`,
                     {
                         cache: "no-store",
                     }
@@ -249,7 +249,7 @@ function SyncPageContent() {
             setError("");
 
             const response = await fetch(
-                `${API}majors/${majorId}/sync`,
+                `${API}/majors/${majorId}/sync`,
                 {
                     method: "POST",
                     headers: {
@@ -272,7 +272,7 @@ function SyncPageContent() {
              * Lấy lại dữ liệu mới nhất từ MySQL
              */
             const refreshResponse = await fetch(
-                `${API}majors/${majorId}`,
+                `${API}/majors/${majorId}`,
                 {
                     cache: "no-store",
                 }
