@@ -22,6 +22,9 @@ import {
   Download
 } from "lucide-react";
 import Link from "next/link";
+const API = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+).replace(/\/$/, "");
 
 export default function IndirectAssessmentPage() {
   const [loading, setLoading] = useState(true);
@@ -42,7 +45,7 @@ export default function IndirectAssessmentPage() {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const res = await fetch("http://localhost:3001/statistics/indirect-dashboard");
+        const res = await fetch(`${API}/statistics/indirect-dashboard`);
         if (res.ok) {
           const data = await res.json();
           setStats(data);
@@ -243,22 +246,22 @@ export default function IndirectAssessmentPage() {
           <div className="flex flex-col gap-1.5">
             {/* Vertical flat bars */}
             <div className="flex items-end justify-between px-1 h-[20px]">
-              <div 
+              <div
                 className="w-[18px] bg-[#0D9488]/20 rounded-sm mx-auto transition-all duration-300"
-                style={{ 
-                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.easy / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px` 
+                style={{
+                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.easy / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px`
                 }}
               ></div>
-              <div 
+              <div
                 className="w-[18px] bg-[#0D9488]/20 rounded-sm mx-auto transition-all duration-300"
-                style={{ 
-                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.medium / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px` 
+                style={{
+                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.medium / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px`
                 }}
               ></div>
-              <div 
+              <div
                 className="w-[18px] bg-[#0D9488]/20 rounded-sm mx-auto transition-all duration-300"
-                style={{ 
-                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.hard / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px` 
+                style={{
+                  height: `${loading ? 4 : Math.max(4, (stats.difficulty.hard / (stats.difficulty.easy + stats.difficulty.medium + stats.difficulty.hard || 1)) * 20)}px`
                 }}
               ></div>
             </div>
@@ -379,9 +382,9 @@ export default function IndirectAssessmentPage() {
               </span>
             </div>
 
-             <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               {/* Percentage marks */}
-              <div 
+              <div
                 className="text-[10px] text-slate-400 font-bold px-2"
                 style={{
                   display: "flex",
@@ -397,7 +400,7 @@ export default function IndirectAssessmentPage() {
               </div>
 
               {/* Color segmented bar */}
-              <div 
+              <div
                 className="h-[32px] rounded-full overflow-hidden border border-slate-100 shadow-inner"
                 style={{
                   display: "grid",
@@ -412,7 +415,7 @@ export default function IndirectAssessmentPage() {
               </div>
 
               {/* Segment description metrics */}
-              <div 
+              <div
                 className="text-center mt-2"
                 style={{
                   display: "grid",
