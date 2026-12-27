@@ -183,6 +183,7 @@ export class StatisticsService {
       assessments,
       majors,
       academicYears,
+      surveyForms,
     ] = await Promise.all([
       // Tổng số sinh viên thực tế trong DB
       this.prisma.student.count(),
@@ -232,6 +233,14 @@ export class StatisticsService {
       this.prisma.academicYear.findMany({
         orderBy: {
           year: "desc",
+        },
+      }),
+
+      // Dữ liệu khảo sát phục vụ Đánh giá gián tiếp
+      this.prisma.surveyForm.findMany({
+        include: {
+          questions: true,
+          responses: true,
         },
       }),
     ]);
@@ -292,11 +301,83 @@ export class StatisticsService {
       ])
       : [[], []];
 
+    // Tính điểm Đánh giá gián tiếp từ các phiếu khảo sát của ngành hiện tại (thang Likert 1-5 -> %)
+    const majorCodeUpper = currentMajor?.code?.trim().toUpperCase() || '';
+    const majorNameClean = (currentMajor?.name || '').replace(/^ngành\s+/i, '').trim().toUpperCase();
+
+    const extractLikert = (raw: unknown): number | null => {
+      if (raw === undefined || raw === null) return null;
+      const str = String(raw).trim();
+      if (!str) return null;
+      const directNum = Number(str);
+      if (Number.isFinite(directNum) && directNum >= 1 && directNum <= 5) return directNum;
+      const m = str.match(/^([1-5])(?:\s*[-–.:]|\s|$)/);
+      return m ? Number(m[1]) : null;
+    };
+
+    const matchingSurveys = majorCodeUpper
+      ? surveyForms.filter((f) => {
+          const cls = (f.classes || '').toUpperCase();
+          const code = (f.code || '').toUpperCase();
+          const title = (f.title || '').toUpperCase();
+          return (
+            cls.includes(majorCodeUpper) ||
+            code.includes(majorCodeUpper) ||
+            title.includes(majorCodeUpper) ||
+            (majorNameClean.length >= 3 && (title.includes(majorNameClean) || cls.includes(majorNameClean)))
+          );
+        })
+      : [];
+
+    let totalLikertSum = 0;
+    let totalLikertCount = 0;
+    const surveyQuestionStats: Array<{ questionText: string; sum: number; count: number }> = [];
+
+    for (const form of matchingSurveys) {
+      for (const q of form.questions) {
+        let qSum = 0;
+        let qCount = 0;
+        for (const resp of form.responses) {
+          try {
+            const ans = JSON.parse(resp.answers) as Record<string, unknown>;
+            const score = extractLikert(ans[String(q.id)]);
+            if (score !== null) {
+              qSum += score;
+              qCount += 1;
+            }
+          } catch {
+            // ignore invalid JSON
+          }
+        }
+        if (qCount > 0) {
+          totalLikertSum += qSum;
+          totalLikertCount += qCount;
+          surveyQuestionStats.push({ questionText: q.questionText, sum: qSum, count: qCount });
+        }
+      }
+    }
+
+    const indirectAverageLikert =
+      totalLikertCount > 0 ? Number((totalLikertSum / totalLikertCount).toFixed(2)) : null;
+    const indirectAverageRate =
+      indirectAverageLikert !== null ? Number(((indirectAverageLikert / 5) * 100).toFixed(1)) : null;
+    const indirectSurveyCount = matchingSurveys.length;
+    const indirectResponseCount = matchingSurveys.reduce((s, f) => s + f.responses.length, 0);
+
     const plos = rawPlos.map((plo) => {
       const rawCode = (plo.code || "").trim();
       const formattedCode = rawCode.toUpperCase().startsWith("PLO")
         ? rawCode.toUpperCase().replace(/PLO\s*/i, "PLO ")
         : `PLO ${rawCode}`;
+
+      // Tính điểm Gián tiếp riêng cho PLO này từ các câu hỏi khảo sát có gắn mã PLO
+      const escapedCode = rawCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const ploRegex = new RegExp(`\\b${escapedCode}\\b`, 'i');
+      const matchedQs = surveyQuestionStats.filter((sq) => ploRegex.test(sq.questionText));
+      const pSum = matchedQs.reduce((s, sq) => s + sq.sum, 0);
+      const pCnt = matchedQs.reduce((s, sq) => s + sq.count, 0);
+      const indirectLikert = pCnt > 0 ? Number((pSum / pCnt).toFixed(2)) : null;
+      const indirectRate = indirectLikert !== null ? Number(((indirectLikert / 5) * 100).toFixed(1)) : null;
 
       const mappings = matrixRows.filter((row) => row.ploId === plo.id);
       const relevantScores = scoreRows.filter((score) => mappings.some((row) => row.cloId === score.cloId && (row.courseId == null || row.courseId === score.courseId)));
@@ -336,6 +417,9 @@ export class StatisticsService {
         code: formattedCode,
         name: plo.description || `Chuẩn đầu ra ${formattedCode}`,
         rate: calculatedRate,
+        indirectRate,
+        indirectLikert,
+        indirectResponses: pCnt,
         status,
         result,
         hk1,
@@ -393,6 +477,10 @@ export class StatisticsService {
       assessmentCount: currentMajorAssessments.length,
       averagePloRate,
       averageCloRate: Number(majorBaseCloRate.toFixed(1)),
+      indirectAverageRate,
+      indirectAverageLikert,
+      indirectSurveyCount,
+      indirectResponseCount,
       selectedMajor: currentMajor
         ? {
           id: currentMajor.id,
