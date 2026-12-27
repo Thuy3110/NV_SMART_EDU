@@ -62,39 +62,69 @@ export class SurveysService {
   }
 
   async getDashboard() {
-    const [totalForms, activeForms, responseCount, questionCount, recentForms, setting] =
-      await Promise.all([
-        this.prisma.dashboardSurveyForm.count(),
-        this.prisma.dashboardSurveyForm.count({ where: { enabled: true } }),
-        this.prisma.dashboardSurveyResponse.count(),
-        this.prisma.dashboardSurveyQuestion.count(),
-        this.prisma.dashboardSurveyForm.findMany({
-          take: 3,
-          orderBy: { updatedAt: 'desc' },
-          include: {
-            _count: {
-              select: { questions: true, responses: true },
-            },
+    const [
+      standardForms,
+      dashboardForms,
+      standardResponseCount,
+      dashboardResponseCount,
+      standardQuestionCount,
+      dashboardQuestionCount,
+      setting,
+    ] = await Promise.all([
+      this.prisma.surveyForm.findMany({
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          _count: {
+            select: { questions: true, responses: true },
           },
-        }),
-        this.prisma.surveyDashboardSetting.upsert({
-          where: { id: 1 },
-          create: { id: 1 },
-          update: {},
-        }),
-      ]);
+        },
+      }),
+      this.prisma.dashboardSurveyForm.findMany({
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          _count: {
+            select: { questions: true, responses: true },
+          },
+        },
+      }),
+      this.prisma.surveyResponse.count(),
+      this.prisma.dashboardSurveyResponse.count(),
+      this.prisma.surveyQuestion.count(),
+      this.prisma.dashboardSurveyQuestion.count(),
+      this.prisma.surveyDashboardSetting.upsert({
+        where: { id: 1 },
+        create: { id: 1 },
+        update: {},
+      }),
+    ]);
 
-    return {
-      totalForms,
-      activeForms,
-      responseCount,
-      questionCount,
-      cdrConversion: setting.cdrConversion,
-      recentForms: recentForms.map(({ _count, ...survey }) => ({
-        ...survey,
+    const mergedForms = [
+      ...standardForms.map(({ _count, ...form }) => ({
+        id: form.id,
+        code: form.code,
+        title: form.title,
+        description: form.description,
+        isCdr: form.isCdr,
+        enabled: form.enabled,
+        createdAt: form.createdAt,
+        updatedAt: form.updatedAt,
         questionCount: _count.questions,
         responseCount: _count.responses,
       })),
+      ...dashboardForms.map(({ _count, ...form }) => ({
+        ...form,
+        questionCount: _count.questions,
+        responseCount: _count.responses,
+      })),
+    ].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+
+    return {
+      totalForms: mergedForms.length,
+      activeForms: mergedForms.filter((f) => f.enabled).length,
+      responseCount: standardResponseCount + dashboardResponseCount,
+      questionCount: standardQuestionCount + dashboardQuestionCount,
+      cdrConversion: setting.cdrConversion,
+      recentForms: mergedForms.slice(0, 5),
     };
   }
 

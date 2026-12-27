@@ -33,6 +33,9 @@ type Plo = {
   code: string;
   name: string;
   rate: number;
+  indirectRate?: number | null;
+  indirectLikert?: number | null;
+  indirectResponses?: number;
   status: "Đạt" | "Cần cải thiện" | "Chưa đạt";
   result: "Xuất sắc" | "Tốt" | "Khá" | "Trung bình";
   hk1?: number;
@@ -67,6 +70,10 @@ type Analysis = {
   assessmentCount?: number;
   averagePloRate: number;
   averageCloRate?: number;
+  indirectAverageRate?: number | null;
+  indirectAverageLikert?: number | null;
+  indirectSurveyCount?: number;
+  indirectResponseCount?: number;
   selectedMajor?: {
     id: number;
     code: string;
@@ -424,23 +431,37 @@ export default function ScoreAnalysisPage() {
               </div>
             </div>
 
-            {/* Card 3: Tỷ lệ PLO bình quân */}
+            {/* Card 3: Tỷ lệ PLO bình quân (Trực tiếp & Gián tiếp) */}
             <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-500">Tỷ lệ PLO bình quân</span>
+                <span className="text-sm font-medium text-slate-500">Đánh giá Trực tiếp vs Gián tiếp</span>
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                   <TrendingUp className="h-5 w-5" />
                 </div>
               </div>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className={`text-3xl font-extrabold tracking-tight ${data.averagePloRate >= 75 ? "text-emerald-700" : "text-amber-600"}`}>
-                  {data.averagePloRate}%
-                </span>
-                <span className="text-xs font-semibold text-slate-400">/ 100%</span>
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <div>
+                  <span className={`text-2xl font-extrabold tracking-tight ${data.averagePloRate >= 75 ? "text-emerald-700" : "text-amber-600"}`}>
+                    {data.averagePloRate}%
+                  </span>
+                  <span className="ml-1 text-[11px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                    Trực tiếp (CLO)
+                  </span>
+                </div>
+                <div>
+                  <span className="text-2xl font-extrabold tracking-tight text-indigo-700">
+                    {data.indirectAverageRate != null ? `${data.indirectAverageRate}%` : "—"}
+                  </span>
+                  <span className="ml-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                    Gián tiếp (KS)
+                  </span>
+                </div>
               </div>
               <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
                 <Target className="h-3.5 w-3.5 text-slate-400" />
-                Ngưỡng chuẩn tối thiểu: <span className="font-semibold text-slate-700">75%</span>
+                {data.indirectAverageLikert != null
+                  ? `Khảo sát TB: ${data.indirectAverageLikert}/5.0 (${data.indirectResponseCount ?? 0} mẫu) · Ngưỡng: 75%`
+                  : "Ngưỡng chuẩn tối thiểu: 75%"}
               </p>
             </div>
 
@@ -747,16 +768,48 @@ export default function ScoreAnalysisPage() {
                               </p>
                             </div>
 
-                            <div className="text-right shrink-0">
-                              <span
-                                className={`text-xl font-extrabold ${
-                                  isPass ? "text-emerald-700" : isWarning ? "text-amber-600" : "text-red-600"
-                                }`}
-                              >
-                                {plo.rate}%
-                              </span>
-                              <div className="text-[11px] text-slate-400 font-medium">
-                                Ngưỡng: 75%
+                            <div className="flex items-center gap-4 shrink-0">
+                              <div className="text-right">
+                                <div className="text-[10px] font-semibold uppercase text-blue-700">
+                                  Trực tiếp (CLO)
+                                </div>
+                                <span
+                                  className={`text-xl font-extrabold ${
+                                    isPass ? "text-emerald-700" : isWarning ? "text-amber-600" : "text-red-600"
+                                  }`}
+                                >
+                                  {plo.rate}%
+                                </span>
+                                <div className="text-[11px] text-slate-400 font-medium">
+                                  Ngưỡng: 75%
+                                </div>
+                              </div>
+
+                              <div className="h-9 w-px bg-slate-200 hidden sm:block" />
+
+                              <div className="text-right min-w-[96px]">
+                                <div className="text-[10px] font-semibold uppercase text-indigo-700">
+                                  Gián tiếp (Khảo sát)
+                                </div>
+                                {plo.indirectRate != null ? (
+                                  <>
+                                    <span
+                                      className={`text-xl font-extrabold ${
+                                        plo.indirectRate >= 75 ? "text-indigo-700" : "text-amber-600"
+                                      }`}
+                                    >
+                                      {plo.indirectRate}%
+                                    </span>
+                                    <div className="text-[11px] text-slate-400 font-medium">
+                                      TB {plo.indirectLikert}/5 ({plo.indirectResponses ?? 0} lượt)
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="text-sm font-semibold text-slate-400">—</span>
+                                    <div className="text-[11px] text-slate-400">Chưa có KS</div>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
